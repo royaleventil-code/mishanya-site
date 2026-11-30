@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Check, ChevronRight, CircleCheck } from "lucide-react";
 import { childLabel, counts, newChild, newDraft, orderCodePattern, orderRequestKeyPattern, photoSlots, readSecondVideoReference, validateDraft, type Child, type Draft } from "@/shared/ded-moroz";
+import { trackVideoGreetingSubmission } from "@/shared/ded-moroz-conversion";
 import { secondVideoPrice, videoGreetingPrice } from "@/shared/ded-moroz-pricing.js";
 import { RsvpTurnstile } from "@/components/rsvp/RsvpTurnstile";
 import { draftKey, loadText, persistPhoto, storedPhotos, type Photo, type Photos } from "./draft";
@@ -155,6 +156,7 @@ export function OrderForm({ staff }: FormProps) {
       const result: Receipt = await res.json();
       if (staff) { staff.onCreated(result.order_id); return; }
       keepReceipt({ ...result, requestKey: key });
+      trackVideoGreetingSubmission(res.status, result, window.fbq, isLocalPreview());
       try { localStorage.removeItem(draftKey); } catch { /* In-memory mode. */ }
       await persistPhoto(key).catch(() => {});
       window.scrollTo({ top: 0 }); requestAnimationFrame(() => title.current?.focus());

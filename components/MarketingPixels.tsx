@@ -2,7 +2,7 @@ import Script from "next/script";
 
 const metaPixelId = process.env.NEXT_PUBLIC_META_PIXEL_ID?.trim();
 
-export function MarketingPixels() {
+export function MarketingPixels({ pageView = true }: { pageView?: boolean } = {}) {
   const serializedMetaPixelId = JSON.stringify(metaPixelId);
 
   return (
@@ -22,12 +22,13 @@ export function MarketingPixels() {
                 t.src=v;s=b.getElementsByTagName(e)[0];
                 s.parentNode.insertBefore(t,s)}(window, document,'script',
                 'https://connect.facebook.net/en_US/fbevents.js');
+                ${pageView ? "" : `fbq('set', 'autoConfig', false, ${serializedMetaPixelId});`}
                 fbq('init', ${serializedMetaPixelId});
-                fbq('track', 'PageView');
+                ${pageView ? "fbq('track', 'PageView');" : ""}
               `,
             }}
           />
-          <noscript>
+          {pageView && <noscript>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               height="1"
@@ -36,7 +37,7 @@ export function MarketingPixels() {
               alt=""
               src={`https://www.facebook.com/tr?id=${metaPixelId}&ev=PageView&noscript=1`}
             />
-          </noscript>
+          </noscript>}
         </>
       ) : null}
     </>
