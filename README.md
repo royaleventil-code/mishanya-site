@@ -32,6 +32,13 @@ Open [http://localhost:3003](http://localhost:3003) with your browser to see the
 
 GitHub Actions проверяет секреты и публикует сайт после push в `main`. После публикации запрос `HEAD /api/ded-moroz/orders` проверяет подключение к таблицам заявок и фото через привязку Pages к D1. Исправный сервис отвечает HTTP 204. В анкете используется существующий Turnstile. Оплату менеджер согласовывает после заявки.
 
+### Вход в кабинет по логину и паролю
+
+1. Примените `migrations/0016_ded_moroz_staff_sessions.sql` к D1 `mishanya-gift`.
+2. Запустите в личном терминале `node scripts/ded-moroz-staff-credentials.mjs <логин> [ещё логин]`. Сохраните пароли в менеджере паролей. Значение после `DM_STAFF_ACCOUNTS=` задайте в одноимённом секрете Cloudflare Pages для Production. При смене пароля замените запись только нужной учётной записи в JSON. Её прежние сессии перестанут действовать.
+3. Выпустите обновление Pages и проверьте новую форму на `/admin/ded-moroz` через действующий Cloudflare Access. Проверьте вход, перезагрузку страницы и выход. Без секрета кабинет использует текущий вход через Cloudflare Access.
+4. После успешной проверки уберите из приложения Cloudflare Access путь `/admin/ded-moroz`. Сохраните в этом приложении `/api/ded-moroz/staff/*`, его Audience и политику Service Auth для сборщика роликов. Проверка после переключения включает вход в чистом браузере, отказ API `/api/ded-moroz/admin/orders` без сессии и HTTP 204 на `HEAD /api/ded-moroz/orders`.
+
 You can start editing the legacy home page in `app/(legacy)/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

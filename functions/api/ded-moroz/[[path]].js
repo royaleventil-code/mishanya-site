@@ -1,4 +1,5 @@
 import { orderAccessRole, accessIssuer } from "../../../shared/ded-moroz-access.js";
+import { hasStaffSession, revokeStaffSession, staffAccounts, staffCookie, staffLogin } from "../../../shared/ded-moroz-staff.js";
 import {
   allDraftIssues, maxPhotos, orderEditConflict, orderEditIssues, orderEditPhotos, orderEditSlots, orderPhotoPattern,
   orderRequestKeyPattern, orderWithEdits, photoIssue, photoSlots, preparedPhotoLimit, readOrderEditDraft,
@@ -152,8 +153,7 @@ async function postOrder(env, request, staff = false) {
   return json(orderReceipt(order), 201);
 }
 
-async function staffAction(env, request, id, resource) {
-  const role = await orderAccessRole(request, env);
+async function staffAction(env, request, id, resource, role) {
   if (!role) {
     throw orderError("Войдите в кабинет под рабочей учётной записью.", 403);
   }
@@ -202,6 +202,41 @@ async function staffAction(env, request, id, resource) {
   throw orderError("Маршрут не найден.", 404);
 }
 
+async function cabinetAction(env, request, url, action, id, resource) {
+  const supportedOrigin = url.origin === "https://mishanya-show.com" || url.origin === "http://localhost:3003";
+  const accounts = supportedOrigin ? staffAccounts(env) : null;
+  const sessionRoute = action === "session" && !id && !resource;
+  if (sessionRoute && request.method === "GET") {
+    return json(accounts
+      ? { method: "password", signedIn: await hasStaffSession(env, accounts, request) }
+      : { method: "access" });
+  }
+  if (!accounts) throw orderError("Маршрут не найден.", 404);
+  if (request.method !== "GET" && request.headers.get("Origin") !== url.origin) {
+    throw orderError("Откройте кабинет на сайте.", 403);
+  }
+  if (sessionRoute && request.method === "POST") {
+    if (request.headers.get("Content-Type")?.split(";")[0] !== "application/json") {
+      throw orderError("Откройте кабинет на сайте.", 415);
+    }
+    const input = await limitedBody(request, 4096).json().catch(error => {
+      if (error.status) throw error;
+      throw orderError("Проверьте данные для входа.");
+    });
+    const token = await staffLogin(env, accounts, request, input);
+    return new Response(null, { status: 204, headers: { ...headers, "Set-Cookie": staffCookie(token) } });
+  }
+  if (sessionRoute && request.method === "DELETE") {
+    await revokeStaffSession(env, request);
+    return new Response(null, { status: 204, headers: { ...headers, "Set-Cookie": staffCookie() } });
+  }
+  if (action === "orders") {
+    if (!await hasStaffSession(env, accounts, request)) throw orderError("Войдите в кабинет.", 401);
+    return staffAction(env, request, id, resource, "staff");
+  }
+  throw orderError("Маршрут не найден.", 404);
+}
+
 export async function onRequest({ request, env }) {
   try {
     const url = new URL(request.url);
@@ -228,7 +263,10 @@ export async function onRequest({ request, env }) {
         return new Response(null, { status: 204, headers });
       }
     }
-    if (section === "staff" && action === "orders") return await staffAction(env, request, id, resource);
+    if (section === "admin") return await cabinetAction(env, request, url, action, id, resource);
+    if (section === "staff" && action === "orders") {
+      return await staffAction(env, request, id, resource, await orderAccessRole(request, env));
+    }
     throw orderError("Маршрут не найден.", 404);
   } catch (error) {
     if (!error.status) console.error("Ded Moroz order request failed", error.name);

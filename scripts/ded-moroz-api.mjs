@@ -1,5 +1,5 @@
 import { decodePhoto, orderPattern, problem, zipFiles } from "./ded-moroz-files.mjs";
-import { allDraftIssues, maxPhotos, orderPhotoPattern, photoLimit, photoSlots, readOrderEditDraft, readOrderPatch, readSecondVideoReference, secondVideoUnavailable } from "../shared/ded-moroz.ts";
+import { allDraftIssues, maxPhotos, orderPhotoPattern, orderSessionPath, orderStaffPath, photoLimit, photoSlots, readOrderEditDraft, readOrderPatch, readSecondVideoReference, secondVideoUnavailable } from "../shared/ded-moroz.ts";
 
 async function body(req, limit) {
   const parts = []; let size = 0;
@@ -11,7 +11,6 @@ async function body(req, limit) {
   return Buffer.concat(parts);
 }
 const sendJson = (res, status, value) => { res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" }); res.end(JSON.stringify(value)); };
-const staffOrders = "/api/ded-moroz/staff/orders";
 function parseJSON(value) {
   try { return JSON.parse(value); } catch { throw problem("Проверьте данные формы."); }
 }
@@ -49,7 +48,8 @@ export function greetingRequestHandler(store, servePage, notifyPendingOrders) {
         await store.clean();
         cleanedAt = Date.now();
       }
-      const route = url.pathname.replace(staffOrders, "/api/ded-moroz/orders");
+      if (req.method === "GET" && url.pathname === orderSessionPath) return sendJson(res, 200, { method: "access" });
+      const route = url.pathname.replace(orderStaffPath, "/api/ded-moroz/orders");
       const [, , , action, id, sub] = route.split("/");
       if (req.method === "GET" && action === "ping") return sendJson(res, 200, { service: "mishanya-ded-moroz" });
       if (req.method === "POST" && action === "decode") {
@@ -62,7 +62,7 @@ export function greetingRequestHandler(store, servePage, notifyPendingOrders) {
         const draft = parseJSON(form.get("draft"));
         const token = form.get("key");
         if (typeof token !== "string" || !/^[a-f\d-]{36}$/i.test(token)) throw problem("Обновите страницу и повторите отправку.");
-        const staff = url.pathname === staffOrders;
+        const staff = url.pathname === orderStaffPath;
         const repeat = form.get("repeatKey");
         const repeatKey = readSecondVideoReference(repeat);
         if (repeat !== null && (staff || !repeatKey)) throw problem(secondVideoUnavailable, 409);
@@ -91,7 +91,7 @@ export function greetingRequestHandler(store, servePage, notifyPendingOrders) {
         res.writeHead(200, { "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="${id}.zip"` });
         return res.end(zipFiles([["order.json", metadata], ...files]));
       }
-      if (url.pathname === staffOrders + "/" + id + "/edit") {
+      if (url.pathname === orderStaffPath + "/" + id + "/edit") {
         if (req.method === "GET") {
           const order = await store.read(id);
           return sendJson(res, 200, { order: publicOrder(order), revision: order.edit_revision ?? "initial" });
@@ -119,7 +119,7 @@ export function greetingRequestHandler(store, servePage, notifyPendingOrders) {
       if (req.method === "PATCH" && !sub) {
         const patch = readOrderPatch(parseJSON(await body(req, 8192)));
         if (!patch) throw problem("Проверьте статус, оплату и ссылку.");
-        if (patch.payment_status !== undefined && url.pathname !== staffOrders + "/" + id) {
+        if (patch.payment_status !== undefined && url.pathname !== orderStaffPath + "/" + id) {
           throw problem("Отметка об оплате доступна в кабинете.", 403);
         }
         const video = patch.video_url;
@@ -128,7 +128,7 @@ export function greetingRequestHandler(store, servePage, notifyPendingOrders) {
         const order = await store.update(id, patch);
         return sendJson(res, 200, publicOrder(order));
       }
-      if (req.method === "DELETE" && url.pathname === staffOrders + "/" + id) {
+      if (req.method === "DELETE" && url.pathname === orderStaffPath + "/" + id) {
         await store.remove(id);
         res.writeHead(204);
         return res.end();

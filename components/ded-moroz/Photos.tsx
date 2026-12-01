@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Camera, Check, ImagePlus, Replace } from "lucide-react";
-import { photoIssue, photoLimit, preparedPhotoLimit, type PhotoSlotInfo } from "@/shared/ded-moroz";
+import { orderCabinetPath, photoIssue, photoLimit, preparedPhotoLimit, type PhotoSlotInfo } from "@/shared/ded-moroz";
 import type { Photo } from "./draft";
 
 export async function apiIssue(response: Response) {
+  if (response.status === 401 && response.url.startsWith(window.location.origin + orderCabinetPath)) window.location.reload();
   const json = await response.json().catch(() => null);
   return json?.error || "Сервис заказов временно недоступен. Попробуйте ещё раз.";
 }

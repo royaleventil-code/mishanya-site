@@ -12,7 +12,6 @@ import { OrderDetailsEditor } from "./OrderDetailsEditor";
 import { apiIssue } from "./Photos";
 import s from "./order-admin.module.css";
 
-const endpoint = "/api/ded-moroz/staff/orders";
 const columns = ["Номер заказа", "Оформлен", "Дети", "Телефон", "Город", "Статус", "Оплата", "Действия"];
 const createdDate = new Intl.DateTimeFormat("ru-RU", { timeZone: "Asia/Jerusalem" });
 const statusOptions = Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>);
@@ -20,14 +19,14 @@ const paymentOptions = Object.entries(paymentStatuses).map(([value, label]) => <
 
 type OrderChange = OrderPatch | "delete";
 
-async function fetchOrders(signal: AbortSignal): Promise<Order[]> {
+async function fetchOrders(endpoint: string, signal: AbortSignal): Promise<Order[]> {
   const res = await fetch(endpoint, { cache: "no-store", signal });
   if (!res.ok) throw new Error(await apiIssue(res));
   return res.json();
 }
 
-async function patchOrder(id: string, patch: OrderPatch): Promise<Order> {
-  const res = await fetch(endpoint + "/" + id, {
+async function patchOrder(target: string, patch: OrderPatch): Promise<Order> {
+  const res = await fetch(target, {
     method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch),
   });
   if (!res.ok) throw new Error(await apiIssue(res));
@@ -92,7 +91,9 @@ function OrdersTable({ orders, pendingId, onSelect, onChange }: {
   </table>;
 }
 
-function Editor({ item, photoVersion, onSaved }: { item: Order; photoVersion: number; onSaved: (order: Order) => void }) {
+function Editor({ target, item, photoVersion, onSaved }: {
+  target: string; item: Order; photoVersion: number; onSaved: (order: Order) => void;
+}) {
   const [status, setStatus] = useState(item.status);
   const [payment, setPayment] = useState(item.payment_status);
   const [url, setUrl] = useState(item.video_url || "");
@@ -101,7 +102,6 @@ function Editor({ item, photoVersion, onSaved }: { item: Order; photoVersion: nu
   const [downloading, setDownloading] = useState(false);
   const [editing, setEditing] = useState(false);
   const editButton = useRef<HTMLButtonElement>(null);
-  const target = endpoint + "/" + item.order_id;
   const whatsappRecipient = whatsappContactDigits(item.parent.whatsapp);
   const changes: OrderPatch = {
     status: status === item.status ? undefined : status,
@@ -132,7 +132,7 @@ function Editor({ item, photoVersion, onSaved }: { item: Order; photoVersion: nu
     setBusy(true);
     setInfo("");
     try {
-      const next = await patchOrder(item.order_id, changes);
+      const next = await patchOrder(target, changes);
       setStatus(next.status);
       setPayment(next.payment_status);
       setUrl(next.video_url || "");
@@ -235,7 +235,9 @@ function Editor({ item, photoVersion, onSaved }: { item: Order; photoVersion: nu
   </div>;
 }
 
-export function OrderAdmin() {
+export function OrderAdmin({ endpoint, headerAction, sessionIssue }: {
+  endpoint: string; headerAction?: ReactNode; sessionIssue?: string;
+}) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [selected, setSelected] = useState("");
   const [loading, setLoading] = useState(true);
@@ -252,13 +254,13 @@ export function OrderAdmin() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchOrders(controller.signal).then(items => {
+    fetchOrders(endpoint, controller.signal).then(items => {
       if (!controller.signal.aborted) { setOrders(items); setIssue(""); }
     }).catch(e => {
       if (!controller.signal.aborted) setIssue(e instanceof Error ? e.message : "Не удалось загрузить заказы.");
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [revision]);
+  }, [endpoint, revision]);
 
   const activeOrderId = item?.order_id;
   useEffect(() => {
@@ -291,7 +293,7 @@ export function OrderAdmin() {
         setNotice({ message: `Заказ ${id} удалён.` });
         requestAnimationFrame(() => listTitle.current?.focus());
       } else {
-        const next = await patchOrder(id, change);
+        const next = await patchOrder(endpoint + "/" + id, change);
         orderSaved(next);
         setNotice({ message: change.payment_status !== undefined
           ? `Отметка об оплате заказа ${id} сохранена.`
@@ -319,14 +321,18 @@ export function OrderAdmin() {
   return <div className={s.shell}>
     <header className={s.header}>
       <div className={s.headerInner}>
-        <Link href="/ru" aria-label="Мишаня в Стране Чудес — главная" className={s.brand}>
+        <Link href="/ru" prefetch={false} aria-label="Мишаня в Стране Чудес — главная" className={s.brand}>
           <Image src="/logo-ru.png" width={76} height={76} alt="Мишаня в Стране Чудес" loading="eager" />
         </Link>
         <span className={s.staffLabel}>Кабинет команды</span>
-        <Link className={s.siteLink} href={greetingQuizPath} prefetch={false}>Страница заказа <ExternalLink size={15} aria-hidden /></Link>
+        <div className={s.headerActions}>
+          <Link className={s.siteLink} href={greetingQuizPath} prefetch={false}>Страница заказа <ExternalLink size={15} aria-hidden /></Link>
+          {headerAction}
+        </div>
       </div>
     </header>
     <main className={s.main}>
+      {sessionIssue && <p className={s.error} role="alert">{sessionIssue}</p>}
       {creating || item ? <>
         {item && <button type="button" className={s.back} onClick={returnToList}><ChevronLeft size={18} aria-hidden />К заказам</button>}
         <div className={s.viewHeading}>
@@ -347,8 +353,8 @@ export function OrderAdmin() {
       </div>}
 
       {createdId && <p className={s.success} role="status"><CircleCheck size={18} aria-hidden />Заказ {createdId} создан.</p>}
-      {creating ? <div className={s.create}><OrderForm staff={{ onCreated: orderCreated, onCancel: returnToList }} /></div>
-        : item ? <Editor key={item.order_id} item={item} photoVersion={photoVersion} onSaved={orderSaved} />
+      {creating ? <div className={s.create}><OrderForm staff={{ endpoint, onCreated: orderCreated, onCancel: returnToList }} /></div>
+        : item ? <Editor key={item.order_id} target={endpoint + "/" + item.order_id} item={item} photoVersion={photoVersion} onSaved={orderSaved} />
         : <section className={s.orders} aria-labelledby="orders-title">
           <div className={s.listHead}>
             <h2 id="orders-title" ref={listTitle} tabIndex={-1}><Clapperboard size={21} aria-hidden />Все заказы

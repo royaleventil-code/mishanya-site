@@ -45,7 +45,7 @@
   background: #fff;
 }
 .shell .siteLink:hover, .shell .secondary:hover, .shell .refresh:hover { background: var(--ice); border-color: #a8c6e2; }
-.siteLink { margin-inline-start: auto; }
+.headerActions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
 .shell .primary {
   min-height: 46px;
   color: #fff;
@@ -93,6 +93,13 @@
   box-shadow: var(--shadow);
 }
 .orders { margin-top: 24px; }
+.loginShell { display: grid; place-items: center; padding: 24px 16px; }
+.loginCard { width: min(100%, 420px); padding: clamp(22px, 5vw, 34px); }
+.loginCard img { display: block; margin-bottom: 10px; }
+.loginCard h1 { color: var(--dark); font: 900 clamp(1.35rem, 7vw, 1.85rem)/1.15 var(--font-nunito), sans-serif; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.loginCard p { margin-top: 12px; }
+.loginCard button { width: 100%; margin-top: 18px; }
+.loginError { color: #942e25; }
 .listHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 21px 24px; }
 .listHead h2, .panel h2 {
   display: flex;
@@ -286,7 +293,7 @@
   .headerInner { min-height: 64px; gap: 10px; }
   .brand img { width: 60px; height: 60px; }
   .staffLabel { padding-left: 10px; font-size: .82rem; }
-  .siteLink { font-size: .875rem; gap: 6px; padding-inline: 12px; }
+  .siteLink, .signOut { font-size: .875rem; gap: 6px; padding-inline: 12px; }
   .main { padding-block: 16px 44px; }
   .hero { gap: 12px; padding: 22px 18px; border-radius: 19px; }
   .hero h1 { font-size: clamp(1.65rem, 5.4vw, 2.2rem); }

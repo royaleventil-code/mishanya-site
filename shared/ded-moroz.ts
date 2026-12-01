@@ -1,6 +1,10 @@
 import { parsePhoneNumberFromString } from "libphonenumber-js/min";
 import { secondVideoPrice, videoGreetingPrice } from "./ded-moroz-pricing.js";
 
+export const orderStaffPath = "/api/ded-moroz/staff/orders";
+export const orderCabinetPath = "/api/ded-moroz/admin/orders";
+export const orderSessionPath = "/api/ded-moroz/admin/session";
+
 export type Child = { name: string; stress: number; distinction: string; gender: string; age: string; fact_learned: string; fact_kind?: string };
 export type Draft = {
   children_count: number; children: Child[]; shared_fact: string; city: string; otherCity: string;

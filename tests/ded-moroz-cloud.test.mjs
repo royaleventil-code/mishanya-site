@@ -4,9 +4,10 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import sharp from "sharp";
 import { onRequest } from "../functions/api/ded-moroz/[[path]].js";
-import { newChild, newDraft, orderEditDraft, orderPhotos, photoSlots } from "../shared/ded-moroz.ts";
+import { newChild, newDraft, orderCabinetPath, orderEditDraft, orderPhotos, orderSessionPath, photoSlots } from "../shared/ded-moroz.ts";
 import { deliverOrderNotices } from "../shared/ded-moroz-notices.js";
 import { getOrderPhoto, saveOrder } from "../shared/ded-moroz-cloud.js";
+import { newStaffCredential } from "../shared/ded-moroz-staff.js";
 
 const origin = "https://mishanya-show.com";
 const api = origin + "/api/ded-moroz";
@@ -31,6 +32,7 @@ function fixture(t, { beforePaymentMigration = false } = {}) {
     db.exec(paymentMigration);
     db.exec(secondVideoMigration);
   }
+  db.exec(readFileSync(new URL("../migrations/0016_ded_moroz_staff_sessions.sql", import.meta.url), "utf8"));
   db.exec("PRAGMA foreign_keys=ON");
   const env = {
     GIFT_DATA_SECRET: "mock-encryption-key",
@@ -83,6 +85,71 @@ test("the payment migration preserves recorded payments without inferring paymen
     { status: "new", payment_status: "paid" },
     { status: "done", payment_status: "unmarked" },
   ]);
+});
+
+test("password access protects staff data and revokes sessions on sign-out, expiry and password rotation", async t => {
+  const { db, env } = fixture(t);
+  const call = (path, init) => onRequest({ env, request: new Request(origin + path, init) });
+  const login = (credentials, source = origin, ip = "192.0.2.60", path = origin + orderSessionPath) => onRequest({
+    env,
+    request: new Request(path, {
+      method: "POST", headers: { Origin: source, "CF-Connecting-IP": ip, "Content-Type": "application/json" },
+      body: JSON.stringify({ login: credentials.login, password: credentials.password }),
+    }),
+  });
+  const readSession = headers => call(orderSessionPath, { headers }).then(res => res.json());
+  const credential = await newStaffCredential("editor@example.test");
+  assert.deepEqual(await readSession(), { method: "access" });
+  assert.equal((await login(credential)).status, 404);
+  env.DM_STAFF_ACCOUNTS = JSON.stringify({ [credential.login]: credential.verifier });
+
+  assert.deepEqual(await readSession(), { method: "password", signedIn: false });
+  for (const suffix of ["", "/DM-2026-0001/child1_1.jpg", "/DM-2026-0001/edit", "/DM-2026-0001/zip"]) {
+    const denied = await call(orderCabinetPath + suffix);
+    assert.equal(denied.status, 401);
+    assert.match(denied.headers.get("Cache-Control"), /no-store/);
+  }
+  assert.equal((await call(orderCabinetPath, { method: "POST", headers: { Origin: origin } })).status, 401);
+  assert.equal((await login(credential, "https://other.example")).status, 403);
+  const alternate = "https://mishanya-site.pages.dev";
+  assert.equal((await login(credential, alternate, "192.0.2.60", alternate + orderSessionPath)).status, 404);
+  const invalid = { ...credential, password: "x".repeat(32) };
+  assert.equal((await login(invalid)).status, 401);
+
+  const signIn = async () => {
+    const res = await login({ ...credential, login: credential.login.toUpperCase() });
+    assert.equal(res.status, 204);
+    const cookie = res.headers.get("Set-Cookie");
+    assert.match(cookie, /^__Host-dm-staff=[a-f0-9]{64}; Path=\/; Max-Age=2592000; HttpOnly; Secure; SameSite=Strict$/);
+    return { Cookie: cookie.split(";", 1)[0] };
+  };
+  const headers = await signIn();
+  const stored = db.prepare("SELECT token_hash FROM dm_staff_sessions").get();
+  assert.notEqual(stored.token_hash, headers.Cookie.split("=")[1]);
+  assert.deepEqual(await readSession(headers), { method: "password", signedIn: true });
+  const orders = await call(orderCabinetPath, { headers });
+  assert.equal(orders.status, 200);
+  assert.deepEqual(await orders.json(), []);
+  assert.equal((await onRequest({ env, request: new Request(staff, { headers }) })).status, 403);
+  assert.equal((await call(orderCabinetPath, { method: "POST", headers })).status, 403);
+  assert.equal((await call(orderSessionPath, { method: "DELETE", headers })).status, 403);
+
+  const loggedOut = await call(orderSessionPath, { method: "DELETE", headers: { ...headers, Origin: origin } });
+  assert.equal(loggedOut.status, 204);
+  assert.match(loggedOut.headers.get("Set-Cookie"), /Max-Age=0/);
+  assert.equal((await call(orderCabinetPath, { headers })).status, 401);
+
+  const expiring = await signIn();
+  db.prepare("UPDATE dm_staff_sessions SET expires_at = 0").run();
+  assert.equal((await call(orderCabinetPath, { headers: expiring })).status, 401);
+  const rotating = await signIn();
+  const replacement = await newStaffCredential(credential.login);
+  env.DM_STAFF_ACCOUNTS = JSON.stringify({ [replacement.login]: replacement.verifier });
+  assert.equal((await call(orderCabinetPath, { headers: rotating })).status, 401);
+
+  const attempts = await Promise.all(Array.from({ length: 10 }, () => login(invalid, origin, "192.0.2.61")));
+  assert.deepEqual(attempts.map(res => res.status).sort(), [...Array(8).fill(401), 429, 429]);
+  assert.equal((await login(replacement, origin, "192.0.2.62")).status, 204);
 });
 
 const familyJpeg = new Blob([await sharp({ create: { width: 1000, height: 800, channels: 3, background: "#95b4c7" } }).jpeg().toBuffer()], { type: "image/jpeg" });

@@ -12,7 +12,7 @@ import { ChildrenFields, FamilyFields, TextField } from "./QuizFields";
 import s from "./quiz.module.css";
 
 type Receipt = { order_id: string; repeat_of?: string; requestKey?: string };
-type FormProps = { staff?: { onCreated: (id: string) => void; onCancel: () => void } };
+type FormProps = { staff?: { endpoint: string; onCreated: (id: string) => void; onCancel: () => void } };
 const steps = ["Участники", "Дети", "Семья", "Фотографии", "Контакты"];
 const titles = ["Сколько планируется детей поздравить?", "Расскажите о каждом ребёнке", "Расскажите о вашей семье", "Добавьте фотографии для ролика", "Куда прислать поздравление?"];
 const anchors = ["kolichestvo", "deti", "semya", "foto", "kontakty"];
@@ -148,7 +148,7 @@ export function OrderForm({ staff }: FormProps) {
       if (repeatKey) body.set("repeatKey", repeatKey);
       if (needsVerification) body.set("turnstileToken", token);
       for (const slot of slots) body.set(slot.file, photos[slot.file].blob, slot.file);
-      const res = await fetch(isStaff ? "/api/ded-moroz/staff/orders" : "/api/ded-moroz/orders", { method: "POST", body });
+      const res = await fetch(staff?.endpoint ?? "/api/ded-moroz/orders", { method: "POST", body });
       if (!res.ok) {
         if (res.status === 409 && repeatKey) setRepeatUnavailable(true);
         throw new Error(await apiIssue(res));
