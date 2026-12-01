@@ -85,7 +85,7 @@ export function orderStore(root, { telegramNotifications = false } = {}) {
     const names = (await readdir(orders)).filter(name => orderPattern.test(name));
     return (await Promise.all(names.map(read))).sort((a,b) => b.created_at.localeCompare(a.created_at));
   }
-  const create = (draft, token, photos, { staff = false, repeatKey } = {}) => exclusive(async () => {
+  const create = (draft, token, photos, { staff = false, repeatKey, attribution } = {}) => exclusive(async () => {
     const records = await list();
     const requestId = (staff ? "staff:" : "") + token;
     const previous = records.find(item => item.request_id === requestId);
@@ -112,7 +112,7 @@ export function orderStore(root, { telegramNotifications = false } = {}) {
       const slots = photoSlots(draft.children);
       if (photos.length !== slots.length) throw problem("Проверьте комплект фотографий.");
       for (const [i, slot] of slots.entries()) await writeFile(path.join(stage, slot.file), await photoForSlot(photos[i], slot));
-      const order = orderFromDraft(draft, id, now, first?.order_id);
+      const order = { ...orderFromDraft(draft, id, now, first?.order_id), ...(attribution ? { attribution } : {}) };
       const state = { request_id: requestId };
       if (telegramNotifications) state.telegram_notification = { attempts: 0, nextAttemptAt: now.getTime() };
       await writeFile(path.join(stage, "order.json"), JSON.stringify(order, null, 2));

@@ -1,4 +1,5 @@
 import { ArrowLeft, ArrowRight, Clock3, MessageCircle, Video } from "lucide-react";
+import { GreetingAttribution } from "@/components/ded-moroz/GreetingAttribution";
 import { LiteYouTube } from "@/components/LiteYouTube";
 import { greetingTurnaround, newYearMessage, newYearPath, type NewYearProgram } from "@/data/new-year";
 import type { Locale } from "@/lib/i18n";
@@ -35,6 +36,7 @@ export function NewYearVideoGreeting({ locale, program }: { locale: Locale; prog
   </a>;
 
   return <article className={s.programDetail}>
+    {!he && <GreetingAttribution />}
     <a href={`${newYearPath(locale)}#programs`} className={s.back}>
       <ArrowLeft size={19} className={s.directional} aria-hidden />
       {he ? "כל התוכניות" : "Все программы"}

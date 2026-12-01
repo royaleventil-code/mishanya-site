@@ -7,6 +7,7 @@ import { ChevronDown, ChevronLeft, CircleAlert, CircleCheck, Clapperboard, Downl
 import { greetingQuizPath } from "@/data/new-year";
 import { WinterPhoto } from "@/components/new-year/NewYearMedia";
 import { orderPhotos, paymentStatuses, statuses, whatsappContactDigits, type Order, type OrderPatch } from "@/shared/ded-moroz";
+import { orderAttributionFields } from "@/shared/ded-moroz-attribution";
 import { OrderForm } from "./OrderForm";
 import { OrderDetailsEditor } from "./OrderDetailsEditor";
 import { apiIssue } from "./Photos";
@@ -16,6 +17,13 @@ const columns = ["Номер заказа", "Оформлен", "Дети", "Т�
 const createdDate = new Intl.DateTimeFormat("ru-RU", { timeZone: "Asia/Jerusalem" });
 const statusOptions = Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>);
 const paymentOptions = Object.entries(paymentStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>);
+
+const attributionLabels = {
+  utm_source: "Источник (utm_source)",
+  utm_campaign: "Кампания (utm_campaign)",
+  utm_content: "Объявление (utm_content)",
+  fbclid: "Клик Meta (fbclid)",
+};
 
 type OrderChange = OrderPatch | "delete";
 
@@ -175,6 +183,13 @@ function Editor({ target, item, photoVersion, onSaved }: {
           {item.parents_words && <div className={s.wideFact}><dt>Слова родителей</dt><dd>{item.parents_words}</dd></div>}
         </dl>
       </section>
+      {item.attribution && <section className={s.panel}>
+        <h2>Рекламные метки</h2>
+        <dl className={s.facts}>{orderAttributionFields.map(field => {
+          const value = item.attribution?.[field];
+          return value && <div key={field}><dt>{attributionLabels[field]}</dt><dd><bdi>{value}</bdi></dd></div>;
+        })}</dl>
+      </section>}
       <section className={s.panel}>
         <h2>Детей в заказе — {item.children.length}</h2>
         {item.children.map((child, index) => <div className={s.child} key={index}>

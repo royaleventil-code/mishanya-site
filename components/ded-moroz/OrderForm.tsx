@@ -6,6 +6,7 @@ import { childLabel, counts, newChild, newDraft, orderCodePattern, orderRequestK
 import { trackVideoGreetingSubmission } from "@/shared/ded-moroz-conversion";
 import { secondVideoPrice, videoGreetingPrice } from "@/shared/ded-moroz-pricing.js";
 import { RsvpTurnstile } from "@/components/rsvp/RsvpTurnstile";
+import { appendGreetingAttribution } from "./GreetingAttribution";
 import { draftKey, loadText, persistPhoto, storedPhotos, type Photo, type Photos } from "./draft";
 import { apiIssue, isLocalPreview, PhotoSlot } from "./Photos";
 import { ChildrenFields, FamilyFields, TextField } from "./QuizFields";
@@ -145,6 +146,7 @@ export function OrderForm({ staff }: FormProps) {
     try {
       const body = new FormData();
       body.set("key", key); body.set("draft", JSON.stringify(draft));
+      if (!isStaff) appendGreetingAttribution(body);
       if (repeatKey) body.set("repeatKey", repeatKey);
       if (needsVerification) body.set("turnstileToken", token);
       for (const slot of slots) body.set(slot.file, photos[slot.file].blob, slot.file);

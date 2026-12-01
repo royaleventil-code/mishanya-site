@@ -1,4 +1,5 @@
 import { decodePhoto, orderPattern, problem, zipFiles } from "./ded-moroz-files.mjs";
+import { readOrderAttribution } from "../shared/ded-moroz-attribution.ts";
 import { allDraftIssues, maxPhotos, orderPhotoPattern, orderSessionPath, orderStaffPath, photoLimit, photoSlots, readOrderEditDraft, readOrderPatch, readSecondVideoReference, secondVideoUnavailable } from "../shared/ded-moroz.ts";
 
 async function body(req, limit) {
@@ -75,7 +76,8 @@ export function greetingRequestHandler(store, servePage, notifyPendingOrders) {
           if (!file || typeof file === "string" || !file.size || file.size > photoLimit) throw problem("Загрузите фото «" + slot.label + "» до 15 МБ.");
           photos.push(Buffer.from(await file.arrayBuffer()));
         }
-        const order = await store.create(draft, token, photos, { staff, repeatKey });
+        const attribution = staff ? undefined : readOrderAttribution(field => form.get(field));
+        const order = await store.create(draft, token, photos, { staff, repeatKey, attribution });
         void notifyPendingOrders?.();
         const { order_id, amount_ils, repeat_of } = order;
         return sendJson(res, 201, { order_id, amount_ils, repeat_of });
@@ -87,7 +89,9 @@ export function greetingRequestHandler(store, servePage, notifyPendingOrders) {
       }
       if (req.method === "GET" && sub === "zip") {
         const { order, files } = await store.archive(id);
-        const metadata = Buffer.from(JSON.stringify(publicOrder(order), null, 2));
+        const details = publicOrder(order);
+        delete details.attribution;
+        const metadata = Buffer.from(JSON.stringify(details, null, 2));
         res.writeHead(200, { "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="${id}.zip"` });
         return res.end(zipFiles([["order.json", metadata], ...files]));
       }

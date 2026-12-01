@@ -32,6 +32,8 @@ Open [http://localhost:3003](http://localhost:3003) with your browser to see the
 
 GitHub Actions проверяет секреты и публикует сайт после push в `main`. После публикации запрос `HEAD /api/ded-moroz/orders` проверяет подключение к таблицам заявок и фото через привязку Pages к D1. Исправный сервис отвечает HTTP 204. В анкете используется существующий Turnstile. Оплату менеджер согласовывает после заявки.
 
+Перед публикацией версии с рекламными метками примените `migrations/0017_ded_moroz_order_attribution.sql` к D1 `mishanya-gift`.
+
 ### Вход в кабинет по логину и паролю
 
 1. Примените `migrations/0016_ded_moroz_staff_sessions.sql` к D1 `mishanya-gift`.

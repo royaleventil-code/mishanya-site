@@ -1,5 +1,6 @@
 import { parsePhoneNumberFromString } from "libphonenumber-js/min";
 import { secondVideoPrice, videoGreetingPrice } from "./ded-moroz-pricing.js";
+import type { OrderAttribution } from "./ded-moroz-attribution.ts";
 
 export const orderStaffPath = "/api/ded-moroz/staff/orders";
 export const orderCabinetPath = "/api/ded-moroz/admin/orders";
@@ -189,7 +190,9 @@ type NewOrder = ReturnType<typeof orderFromDraft>;
 type LegacyOrder = Omit<NewOrder,"children_count"|"children"|"family_photo"|"shared_fact"> & {
   children: LegacyChild[]; photos: Record<string,string>; ready_by?: string;
 };
-export type Order = (NewOrder | LegacyOrder) & { parents_words?: string; video_url?: string; payment_reported?: string };
+export type Order = (NewOrder | LegacyOrder) & {
+  parents_words?: string; video_url?: string; payment_reported?: string; attribution?: OrderAttribution;
+};
 export function orderPhotos(order: Order): PhotoSlotInfo[] {
   if ("family_photo" in order) return [
     ...order.children.flatMap((child, index) => child.photos.map(file =>

@@ -15,6 +15,7 @@ const upload = api + "/orders";
 const staff = api + "/staff/orders";
 const paymentMigration = readFileSync(new URL("../migrations/0014_ded_moroz_order_payment.sql", import.meta.url), "utf8");
 const secondVideoMigration = readFileSync(new URL("../migrations/0015_ded_moroz_second_video.sql", import.meta.url), "utf8");
+const attributionMigration = readFileSync(new URL("../migrations/0017_ded_moroz_order_attribution.sql", import.meta.url), "utf8");
 const draft = {
   ...newDraft(), children_count: 2, city: "Хайфа", parentName: "Тест", whatsapp: "+972505550100",
   consent: true,
@@ -31,6 +32,7 @@ function fixture(t, { beforePaymentMigration = false } = {}) {
   if (!beforePaymentMigration) {
     db.exec(paymentMigration);
     db.exec(secondVideoMigration);
+    db.exec(attributionMigration);
   }
   db.exec(readFileSync(new URL("../migrations/0016_ded_moroz_staff_sessions.sql", import.meta.url), "utf8"));
   db.exec("PRAGMA foreign_keys=ON");
@@ -163,10 +165,11 @@ function orderForm(key, jpeg, payload = draft) {
   }
   return form;
 }
-async function submit(env, key, jpeg, turnstile = "pass", repeatKey, payload = draft) {
+async function submit(env, key, jpeg, turnstile = "pass", repeatKey, payload = draft, fields = {}) {
   const form = orderForm(key, jpeg, payload);
   form.set("turnstileToken", turnstile);
   if (repeatKey) form.set("repeatKey", repeatKey);
+  for (const [field, value] of Object.entries(fields)) form.set(field, value);
   return onRequest({ env, request: new Request(upload, {
     method: "POST", headers: { Origin: origin, "CF-Connecting-IP": "192.0.2.1" }, body: form,
   }) });
@@ -207,17 +210,24 @@ test("the Pages API saves a single complete order, protects access and preserves
   const invalid = await submit(env, key, jpeg, "bad");
   assert.equal(invalid.status, 400);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM dm_order_photo_parts").get().n, 0);
-  const [first, retry] = await Promise.all([submit(env, key, jpeg), submit(env, key, jpeg)]);
+  const attribution = { utm_source: "facebook", utm_campaign: "Новый год 2027", utm_content: "Объявление 04", fbclid: "test-click" };
+  const submitTagged = () => submit(env, key, jpeg, "pass", undefined, draft, {
+    ...attribution, utm_source: " facebook ", utm_medium: "ignore",
+  });
+  const [first, retry] = await Promise.all([submitTagged(), submitTagged()]);
   assert.equal(first.ok, true);
   assert.equal(retry.ok, true);
   const receipt = await first.json();
   assert.deepEqual(await retry.json(), receipt);
   assert.deepEqual(receipt, { order_id: receipt.order_id, amount_ils: 250 });
+  const laterRetry = await submit(env, key, jpeg, "pass", undefined, draft, { utm_source: "another-campaign" });
+  assert.deepEqual(await laterRetry.json(), receipt);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM dm_order_photo_parts").get().n, 3);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM dm_photo_uploads").get().n, 1);
   const raw = db.prepare("SELECT * FROM dm_orders").all();
   assert.equal(raw.length, 1);
   assert.ok(!raw[0].payload_ciphertext.includes(draft.whatsapp));
+  for (const [field, value] of Object.entries(attribution)) assert.equal(raw[0][field], value);
 
   const order = staff + "/" + receipt.order_id;
   for (const path of [staff, order + "/child1_1.jpg", order + "/zip"]) {
@@ -235,6 +245,7 @@ test("the Pages API saves a single complete order, protects access and preserves
   keysResponse = Response.json({ keys: [jwk] });
   const [item] = await (await call(staff)).json();
   assert.equal(item.parent.whatsapp, draft.whatsapp);
+  assert.deepEqual(item.attribution, attribution);
   assert.equal(item.payment_status, "unpaid");
   assert.equal(Object.hasOwn(item, "ready_by"), false);
   assert.equal(Object.hasOwn(item, "parents_words"), false);
@@ -245,6 +256,7 @@ test("the Pages API saves a single complete order, protects access and preserves
   assert.equal(update.status, 200);
   const withVideo = await update.json();
   assert.equal(withVideo.status, "review");
+  assert.deepEqual(withVideo.attribution, attribution);
   const inline = await call(order, { method: "PATCH", body: JSON.stringify({ status: "in_work" }) });
   assert.equal(inline.status, 200);
   assert.deepEqual(await inline.json(), { ...withVideo, status: "in_work" });
@@ -273,7 +285,9 @@ test("the Pages API saves a single complete order, protects access and preserves
   assert.deepEqual(await photo.arrayBuffer(), await jpeg.arrayBuffer());
   const archive = await call(order + "/zip");
   assert.equal(archive.status, 200);
-  assert.equal(Buffer.from(await archive.arrayBuffer()).readUInt32LE(), 0x04034b50);
+  const zipBytes = Buffer.from(await archive.arrayBuffer());
+  assert.equal(zipBytes.readUInt32LE(), 0x04034b50);
+  assert.equal(zipBytes.includes(Buffer.from(attribution.fbclid)), false);
 
   await t.test("the video assembly service can list, download and update orders", async () => {
     const identity = { common_name: env.DM_ACCESS_SERVICE_CLIENT_ID, sub: "" };
@@ -421,10 +435,12 @@ test("the Pages API saves a single complete order, protects access and preserves
 
     const form = orderForm(key, jpeg, payload);
     form.set("child1_3.jpg", familyJpeg, "child1_3.jpg");
+    form.set("utm_source", "not-an-online-order");
     const created = await call(staff, { method: "POST", body: form });
     assert.equal(created.status, 201);
     const { order_id: id } = await created.json();
     const item = (await (await call(staff)).json()).find(order => order.order_id === id);
+    assert.equal(item.attribution, undefined);
     assert.deepEqual(item.children[0].photos, ["child1_1.jpg", "child1_2.jpg", "child1_3.jpg"]);
     assert.deepEqual(item.children[0].facts, [payload.children[0].fact_learned]);
     const extra = await call(staff + "/" + id + "/child1_3.jpg");

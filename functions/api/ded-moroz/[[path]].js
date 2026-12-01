@@ -1,5 +1,6 @@
 import { orderAccessRole, accessIssuer } from "../../../shared/ded-moroz-access.js";
 import { hasStaffSession, revokeStaffSession, staffAccounts, staffCookie, staffLogin } from "../../../shared/ded-moroz-staff.js";
+import { readOrderAttribution } from "../../../shared/ded-moroz-attribution.ts";
 import {
   allDraftIssues, maxPhotos, orderEditConflict, orderEditIssues, orderEditPhotos, orderEditSlots, orderPhotoPattern,
   orderRequestKeyPattern, orderWithEdits, photoIssue, photoSlots, preparedPhotoLimit, readOrderEditDraft,
@@ -149,7 +150,8 @@ async function postOrder(env, request, staff = false) {
       throw orderError("Слишком много заявок с этого подключения. Попробуйте позже.", 429);
     }
   }
-  const order = await saveOrder(env, draft, key, await readOrderPhotos(form, draft), undefined, repeatKey);
+  const attribution = staff ? undefined : readOrderAttribution(field => form.get(field));
+  const order = await saveOrder(env, draft, key, await readOrderPhotos(form, draft), undefined, repeatKey, attribution);
   return json(orderReceipt(order), 201);
 }
 
@@ -257,7 +259,8 @@ export async function onRequest({ request, env }) {
       if (request.method === "HEAD") {
         // Check the deployed schema without reading or creating a customer's order.
         await env.GIFT_DB.prepare(
-          "SELECT o.payload_ciphertext, o.telegram_sent_at, o.payment_status, o.amount_ils, o.repeat_of, l.attempts, u.expires_at, p.content " +
+          "SELECT o.payload_ciphertext, o.telegram_sent_at, o.payment_status, o.amount_ils, o.repeat_of, " +
+          "o.utm_source, o.utm_campaign, o.utm_content, o.fbclid, l.attempts, u.expires_at, p.content " +
           "FROM dm_orders o, dm_order_limits l, dm_photo_uploads u, dm_order_photo_parts p LIMIT 0",
         ).all();
         return new Response(null, { status: 204, headers });

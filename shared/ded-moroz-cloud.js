@@ -1,4 +1,5 @@
 import { orderCodePattern, orderEditConflict, orderFromDraft, orderPhotoPattern, orderPhotos, orderProgress, secondVideoPhoneIssue, secondVideoUnavailable, whatsappContactDigits } from "./ded-moroz.ts";
+import { readOrderAttribution } from "./ded-moroz-attribution.ts";
 import { videoGreetingPrice } from "./ded-moroz-pricing.js";
 import { decryptPayload, encryptPayload, phoneHash } from "./gift-core.js";
 
@@ -52,7 +53,7 @@ async function writePhoto(db, key, upload, name, file) {
   }
 }
 
-export async function saveOrder(env, draft, key, files, now = new Date(), repeatKey) {
+export async function saveOrder(env, draft, key, files, now = new Date(), repeatKey, attribution) {
   const existing = await findOrderByRequest(env, key);
   if (existing) return existing;
 
@@ -92,12 +93,15 @@ export async function saveOrder(env, draft, key, files, now = new Date(), repeat
     // The unique request key and first-order reference also protect concurrent submissions.
     await db.batch([
       db.prepare(
-        "INSERT INTO dm_orders (request_key, season_year, created_at, ready_by, child_count, payload_ciphertext, photo_prefix, telegram_next_at, payment_status, amount_ils, repeat_of) " +
-        "SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ? IS NULL OR EXISTS (SELECT 1 FROM dm_orders WHERE id = ?) " +
+        "INSERT INTO dm_orders (request_key, season_year, created_at, ready_by, child_count, payload_ciphertext, photo_prefix, " +
+        "telegram_next_at, payment_status, amount_ils, repeat_of, utm_source, utm_campaign, utm_content, fbclid) " +
+        "SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ? IS NULL OR EXISTS (SELECT 1 FROM dm_orders WHERE id = ?) " +
         "ON CONFLICT DO NOTHING",
       ).bind(
         key, season, now.toISOString(), "", order.children.length, payload, upload, +now,
-        order.payment_status, order.amount_ils, order.repeat_of ?? null, first?.id ?? null, first?.id ?? null,
+        order.payment_status, order.amount_ils, order.repeat_of ?? null,
+        attribution?.utm_source ?? null, attribution?.utm_campaign ?? null, attribution?.utm_content ?? null, attribution?.fbclid ?? null,
+        first?.id ?? null, first?.id ?? null,
       ),
       db.prepare(
         "UPDATE dm_photo_uploads SET expires_at = NULL WHERE upload_id = ? AND EXISTS (SELECT 1 FROM dm_orders WHERE photo_prefix = ?)",
@@ -119,7 +123,11 @@ export async function saveOrder(env, draft, key, files, now = new Date(), repeat
 
 export async function toOrder(env, row) {
   const stored = await decryptPayload(row.payload_ciphertext, storageKey(env));
-  return { ...stored, ...orderReceipt(row), ...orderProgress(row.status, row.payment_status), video_url: row.video_url || undefined };
+  const attribution = readOrderAttribution(field => row[field]);
+  return {
+    ...stored, ...orderReceipt(row), ...orderProgress(row.status, row.payment_status), video_url: row.video_url || undefined,
+    ...(attribution ? { attribution } : {}),
+  };
 }
 
 export async function listOrders(env) {
@@ -154,7 +162,9 @@ export async function orderEditSnapshot(env, row) {
 
 export async function saveOrderDetails(env, row, order, replacements) {
   const db = env.GIFT_DB;
-  const payload = await encryptPayload(order, storageKey(env));
+  const details = { ...order };
+  delete details.attribution;
+  const payload = await encryptPayload(details, storageKey(env));
   const update = upload => db.prepare(
     "UPDATE dm_orders SET payload_ciphertext = ?, amount_ils = ?, child_count = ?, photo_prefix = ? " +
     "WHERE id = ? AND payload_ciphertext = ? AND photo_prefix = ? RETURNING *",
@@ -240,6 +250,7 @@ export async function getOrderPhoto(env, row, name) {
 export function orderArchiveEntries(env, row) {
   return readCurrentPhotos(env, row, async current => {
     const order = await toOrder(env, current);
+    delete order.attribution;
     const files = await Promise.all(orderPhotos(order).map(async slot => {
       const photo = await readOrderPhoto(env, current, slot.file);
       return [slot.file, new Uint8Array(photo)];
