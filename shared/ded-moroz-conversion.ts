@@ -1,4 +1,5 @@
 export const videoGreetingSubmissionEvent = "VideoGreetingFormSubmitSuccess";
+export const videoGreetingLeadParams = { content_name: "Video greeting", value: 250, currency: "ILS" };
 
 type Pixel = (...args: unknown[]) => void;
 
@@ -14,5 +15,7 @@ export function trackVideoGreetingSubmission(
   try {
     // No IDs, names, contact details, photos or payment data are sent.
     pixel("trackCustom", videoGreetingSubmissionEvent);
+    // Standard Lead lets Meta optimise ads for real orders; only the list price is sent.
+    pixel("track", "Lead", videoGreetingLeadParams);
   } catch { /* A blocked pixel cannot interfere with the order receipt. */ }
 }
