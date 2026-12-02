@@ -110,6 +110,23 @@
   letter-spacing: -.025em;
 }
 .listHead h2 svg { color: var(--pine); }
+.completedHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 24px;
+  border-radius: 21px;
+  color: var(--dark);
+  font: 800 1.125rem/1.2 var(--font-nunito), sans-serif;
+  list-style: none;
+  cursor: pointer;
+}
+.completedHead::-webkit-details-marker { display: none; }
+.completedHead:hover { background: var(--ice); }
+.completedHead svg { flex: none; color: var(--pine); }
+.completedArrow { margin-inline-start: auto; }
+details[open] > .completedHead { border-end-start-radius: 0; border-end-end-radius: 0; }
+details[open] > .completedHead .completedArrow { transform: rotate(180deg); }
 .count {
   display: inline-grid;
   place-items: center;
@@ -153,7 +170,7 @@
   font-weight: 650;
 }
 .status::before { content: ""; width: 6px; height: 6px; flex: none; background: currentColor; border-radius: 50%; }
-.status[data-status="paid"] { color: #266448; background: #e6f4ec; }
+.status[data-status="paid"], .status[data-status="free"] { color: #266448; background: #e6f4ec; }
 .status[data-status="unpaid"] { color: #8b451b; background: #fff0e4; }
 .status[data-status="unmarked"] { color: #4b5d70; background: #eff3f7; }
 .status[data-status="in_work"] { color: #89530e; background: #fff2d9; }
@@ -302,6 +319,7 @@
   .listHead { padding: 15px; }
   .listHead h2 { gap: 7px; font-size: 1.18rem; }
   .listHead h2 svg { width: 18px; }
+  .completedHead { padding-inline: 15px; border-radius: 18px; }
   .refresh { min-height: 44px; font-size: .9rem; padding-inline: 11px; }
   .table tbody { grid-template-columns: minmax(0, 1fr); padding: 0 12px 12px; gap: 10px; }
   .detailGrid { grid-template-columns: minmax(0, 1fr); }

@@ -35,7 +35,7 @@ export const cities = [
   "Ор-Акива", "Мигдаль-ха-Эмек", "Тират-Кармель",
 ].sort(new Intl.Collator("ru").compare).concat("Другой");
 export const statuses = { new: "Оформлен", in_work: "В работе", review: "На проверке", done: "Отправлен клиенту", cancelled: "Отменён" };
-export const paymentStatuses = { unmarked: "Не отмечено", unpaid: "Не оплачен", paid: "Оплачен" };
+export const paymentStatuses = { unmarked: "Не отмечено", unpaid: "Не оплачен", paid: "Оплачен", free: "Бесплатно" };
 export type OrderStatus = keyof typeof statuses;
 export type PaymentStatus = keyof typeof paymentStatuses;
 export type OrderPatch = { status?: OrderStatus; payment_status?: PaymentStatus; video_url?: string };

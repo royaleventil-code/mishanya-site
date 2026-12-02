@@ -16,6 +16,7 @@ const staff = api + "/staff/orders";
 const paymentMigration = readFileSync(new URL("../migrations/0014_ded_moroz_order_payment.sql", import.meta.url), "utf8");
 const secondVideoMigration = readFileSync(new URL("../migrations/0015_ded_moroz_second_video.sql", import.meta.url), "utf8");
 const attributionMigration = readFileSync(new URL("../migrations/0017_ded_moroz_order_attribution.sql", import.meta.url), "utf8");
+const freePaymentMigration = readFileSync(new URL("../migrations/0018_ded_moroz_free_payment.sql", import.meta.url), "utf8");
 const draft = {
   ...newDraft(), children_count: 2, city: "Хайфа", parentName: "Тест", whatsapp: "+972505550100",
   consent: true,
@@ -33,6 +34,7 @@ function fixture(t, { beforePaymentMigration = false } = {}) {
     db.exec(paymentMigration);
     db.exec(secondVideoMigration);
     db.exec(attributionMigration);
+    db.exec(freePaymentMigration);
   }
   db.exec(readFileSync(new URL("../migrations/0016_ded_moroz_staff_sessions.sql", import.meta.url), "utf8"));
   db.exec("PRAGMA foreign_keys=ON");
@@ -87,6 +89,14 @@ test("the payment migration preserves recorded payments without inferring paymen
     { status: "new", payment_status: "paid" },
     { status: "done", payment_status: "unmarked" },
   ]);
+  db.exec(secondVideoMigration);
+  db.exec(attributionMigration);
+  insert.run("later-order", "later-upload", "review");
+  db.exec("UPDATE dm_orders SET payment_status = 'unpaid', amount_ils = 175, utm_source = 'telegram' WHERE request_key = 'later-order'");
+  const orders = () => db.prepare("SELECT * FROM dm_orders ORDER BY id").all();
+  const before = orders();
+  db.exec(freePaymentMigration);
+  assert.deepEqual(orders(), before);
 });
 
 test("password access protects staff data and revokes sessions on sign-out, expiry and password rotation", async t => {
@@ -269,6 +279,10 @@ test("the Pages API saves a single complete order, protects access and preserves
   const payment = await patch({ payment_status: "paid" });
   assert.equal(payment.status, 200);
   assert.deepEqual(await payment.json(), { ...delivered, payment_status: "paid" });
+  const freePayment = await patch({ payment_status: "free" });
+  assert.equal(freePayment.status, 200);
+  assert.deepEqual(await freePayment.json(), { ...delivered, payment_status: "free" });
+  assert.deepEqual(await (await call(staff)).json(), [{ ...delivered, payment_status: "free" }]);
   const clearPayment = await patch({ payment_status: "unpaid" });
   assert.deepEqual(await clearPayment.json(), delivered);
   const legacyPayment = await patch({ status: "paid" });
@@ -302,7 +316,7 @@ test("the Pages API saves a single complete order, protects access and preserves
     const updated = await service(order, { method: "PATCH", body: JSON.stringify(change) });
     assert.equal(updated.status, 200);
     assert.equal((await updated.json()).video_url, change.video_url);
-    assert.equal((await service(order, { method: "PATCH", body: JSON.stringify({ payment_status: "unpaid" }) })).status, 403);
+    assert.equal((await service(order, { method: "PATCH", body: JSON.stringify({ payment_status: "free" }) })).status, 403);
     assert.equal((await service(staff, { method: "POST" })).status, 403);
     assert.equal((await service(order + "/child1_1.jpg")).status, 403);
     assert.equal((await service(order + "/edit")).status, 403);

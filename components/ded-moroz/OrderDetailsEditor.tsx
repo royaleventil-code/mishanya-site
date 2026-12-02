@@ -107,8 +107,9 @@ export function OrderDetailsEditor({ target, onSaved, onCancel }: {
       <section className={s.panel}>
         <h2 ref={heading} tabIndex={-1}>Редактирование заказа</h2>
         <div className={s.editColumns}>
-          <TextField id="amount" label="Сумма заказа, ₪" inputMode="decimal" value={draft.amount}
-            error={errors.amount} onChange={amount => change({ amount })} />
+          <TextField id="amount"
+            label={snapshot.order.payment_status === "free" ? "Сумма без отметки «Бесплатно», ₪" : "Сумма заказа, ₪"}
+            inputMode="decimal" value={draft.amount} error={errors.amount} onChange={amount => change({ amount })} />
           <div className="dm-field" data-issue={!!errors.count}>
             <label htmlFor="count">Количество детей</label>
             <select id="count" value={draft.children_count} onChange={event => setCount(Number(event.target.value))}

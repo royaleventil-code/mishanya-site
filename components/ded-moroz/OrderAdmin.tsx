@@ -27,6 +27,14 @@ const attributionLabels = {
 
 type OrderChange = OrderPatch | "delete";
 
+function isCompletedOrder(order: Order) {
+  return order.status === "done" && (order.payment_status === "paid" || order.payment_status === "free");
+}
+
+function orderAmount(order: Order) {
+  return `${order.payment_status === "free" ? 0 : order.amount_ils} ₪`;
+}
+
 async function fetchOrders(endpoint: string, signal: AbortSignal): Promise<Order[]> {
   const res = await fetch(endpoint, { cache: "no-store", signal });
   if (!res.ok) throw new Error(await apiIssue(res));
@@ -63,13 +71,13 @@ function Phone({ value }: { value: string }) {
     : <bdi>{value}</bdi>;
 }
 
-function OrdersTable({ orders, pendingId, onSelect, onChange }: {
-  orders: Order[]; pendingId: string;
+function OrdersTable({ label, orders, pendingId, onSelect, onChange }: {
+  label: string; orders: Order[]; pendingId: string;
   onSelect: (id: string) => void;
-  onChange: (id: string, change: OrderChange) => void;
+  onChange: (order: Order, change: OrderChange) => void;
 }) {
   const busy = !!pendingId;
-  return <table className={s.table} role="table" aria-label="Все заказы">
+  return <table className={s.table} role="table" aria-label={label}>
     <thead role="rowgroup"><tr role="row">
       {columns.map(label => <th scope="col" role="columnheader" key={label}>{label}</th>)}
     </tr></thead>
@@ -83,17 +91,17 @@ function OrdersTable({ orders, pendingId, onSelect, onChange }: {
       <td role="cell"><span className={s.mobileLabel} aria-hidden>Город</span>{order.city}</td>
       <td role="cell" className={s.statusCell}>
         <StatusSelect value={order.status} busy={busy} label={`Статус заказа ${order.order_id}`} options={statusOptions}
-          onChange={value => onChange(order.order_id, { status: value as Order["status"] })} />
+          onChange={value => onChange(order, { status: value as Order["status"] })} />
       </td>
       <td role="cell" className={s.paymentCell}>
         <span className={s.mobileLabel} aria-hidden>Оплата</span>
         <StatusSelect value={order.payment_status} busy={busy} label={`Оплата заказа ${order.order_id}`} options={paymentOptions}
-          onChange={value => onChange(order.order_id, { payment_status: value as Order["payment_status"] })} />
-        <bdi className={s.amount}>{order.amount_ils} ₪</bdi>
+          onChange={value => onChange(order, { payment_status: value as Order["payment_status"] })} />
+        <bdi className={s.amount}>{orderAmount(order)}</bdi>
       </td>
       <td role="cell" className={s.actionsCell}>
         <button type="button" className={s.deleteOrder} disabled={busy} aria-label={`Удалить заказ ${order.order_id}`} title="Удалить заказ"
-          onClick={() => onChange(order.order_id, "delete")}><Trash2 size={17} aria-hidden /></button>
+          onClick={() => onChange(order, "delete")}><Trash2 size={17} aria-hidden /></button>
       </td>
     </tr>)}</tbody>
   </table>;
@@ -223,7 +231,7 @@ function Editor({ target, item, photoVersion, onSaved }: {
     </div>
     <section className={s.panel + " " + s.delivery}>
       <h2>Статус, оплата и видео</h2>
-      <p className={s.orderAmount}>Сумма заказа <strong>{item.amount_ils} ₪</strong></p>
+      <p className={s.orderAmount}>Сумма заказа <strong>{orderAmount(item)}</strong></p>
       {item.repeat_of && <p className={s.repeatOrder}>Второй ролик к заказу <strong>{item.repeat_of}</strong> · скидка 50%</p>}
       <div className="dm-field"><label htmlFor="dm-status">Статус заказа</label>
         <select id="dm-status" value={status} disabled={busy} onChange={event => setStatus(event.target.value as Order["status"])}>
@@ -254,6 +262,7 @@ export function OrderAdmin({ endpoint, headerAction, sessionIssue }: {
   endpoint: string; headerAction?: ReactNode; sessionIssue?: string;
 }) {
   const [orders, setOrders] = useState<Order[]>([]);
+  const [showCompleted, setShowCompleted] = useState(false);
   const [selected, setSelected] = useState("");
   const [loading, setLoading] = useState(true);
   const [issue, setIssue] = useState("");
@@ -265,7 +274,10 @@ export function OrderAdmin({ endpoint, headerAction, sessionIssue }: {
   const [notice, setNotice] = useState<{ message: string; failed?: boolean }>();
   const title = useRef<HTMLHeadingElement>(null);
   const listTitle = useRef<HTMLHeadingElement>(null);
+  const completedSummary = useRef<HTMLElement>(null);
   const item = orders.find(order => order.order_id === selected);
+  const activeOrders = orders.filter(order => !isCompletedOrder(order));
+  const completedOrders = orders.filter(isCompletedOrder);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -277,10 +289,10 @@ export function OrderAdmin({ endpoint, headerAction, sessionIssue }: {
     return () => controller.abort();
   }, [endpoint, revision]);
 
-  const activeOrderId = item?.order_id;
+  const selectedOrderId = item?.order_id;
   useEffect(() => {
-    if (creating || activeOrderId) title.current?.focus();
-  }, [creating, activeOrderId]);
+    if (creating || selectedOrderId) title.current?.focus();
+  }, [creating, selectedOrderId]);
 
   function refresh() {
     setLoading(true);
@@ -296,7 +308,13 @@ export function OrderAdmin({ endpoint, headerAction, sessionIssue }: {
     setSelected(id);
     setPhotoVersion(value => value + 1);
   }
-  async function changeOrder(id: string, change: OrderChange) {
+  function focusOrder(id: string, options?: FocusOptions) {
+    requestAnimationFrame(() => {
+      (document.getElementById("open-" + id) ?? completedSummary.current ?? listTitle.current)?.focus(options);
+    });
+  }
+  async function changeOrder(order: Order, change: OrderChange) {
+    const id = order.order_id;
     if (change === "delete" && !window.confirm(`Удалить заказ ${id} и все его фотографии навсегда?`)) return;
     setPendingId(id);
     setNotice(undefined);
@@ -310,6 +328,7 @@ export function OrderAdmin({ endpoint, headerAction, sessionIssue }: {
       } else {
         const next = await patchOrder(endpoint + "/" + id, change);
         orderSaved(next);
+        if (isCompletedOrder(order) !== isCompletedOrder(next)) focusOrder(id, { preventScroll: true });
         setNotice({ message: change.payment_status !== undefined
           ? `Отметка об оплате заказа ${id} сохранена.`
           : `Статус заказа ${id} сохранён.` });
@@ -320,11 +339,11 @@ export function OrderAdmin({ endpoint, headerAction, sessionIssue }: {
     } finally { setPendingId(""); }
   }
   function returnToList() {
-    const triggerId = creating ? "new-order" : "open-" + selected;
     setCreating(false);
     setSelected("");
     setCreatedId("");
-    requestAnimationFrame(() => document.getElementById(triggerId)?.focus());
+    if (creating) requestAnimationFrame(() => document.getElementById("new-order")?.focus());
+    else focusOrder(selected);
   }
   function orderCreated(id: string) {
     setCreatedId(id);
@@ -370,21 +389,35 @@ export function OrderAdmin({ endpoint, headerAction, sessionIssue }: {
       {createdId && <p className={s.success} role="status"><CircleCheck size={18} aria-hidden />Заказ {createdId} создан.</p>}
       {creating ? <div className={s.create}><OrderForm staff={{ endpoint, onCreated: orderCreated, onCancel: returnToList }} /></div>
         : item ? <Editor key={item.order_id} target={endpoint + "/" + item.order_id} item={item} photoVersion={photoVersion} onSaved={orderSaved} />
-        : <section className={s.orders} aria-labelledby="orders-title">
-          <div className={s.listHead}>
-            <h2 id="orders-title" ref={listTitle} tabIndex={-1}><Clapperboard size={21} aria-hidden />Все заказы
-              {!loading && (!issue || orders.length > 0) && <span className={s.count}>{orders.length}</span>}
-            </h2>
-            <button className={s.refresh} type="button" disabled={loading || !!pendingId} onClick={refresh}><RefreshCw size={16} aria-hidden />Обновить</button>
-          </div>
-          {issue && <p className={s.error} role="alert"><CircleAlert size={18} aria-hidden />{issue}</p>}
-          {notice && <p className={notice.failed ? s.error : s.success} role={notice.failed ? "alert" : "status"}>
-            {notice.failed ? <CircleAlert size={18} aria-hidden /> : <CircleCheck size={18} aria-hidden />}{notice.message}
-          </p>}
-          {loading ? <p className={s.empty} role="status">Загружаем заказы…</p> : orders.length > 0
-            ? <OrdersTable orders={orders} pendingId={pendingId} onChange={changeOrder} onSelect={openOrder} />
-            : !issue && <div className={s.empty}><Inbox size={27} aria-hidden /><h3>Пока нет заказов</h3><p>После оформления здесь появятся анкета и фотографии.</p></div>}
-        </section>}
+        : <>
+          <section className={s.orders} aria-labelledby="orders-title">
+            <div className={s.listHead}>
+              <h2 id="orders-title" ref={listTitle} tabIndex={-1}><Clapperboard size={21} aria-hidden />Активные заказы
+                {!loading && (!issue || orders.length > 0) && <span className={s.count}>{activeOrders.length}</span>}
+              </h2>
+              <button className={s.refresh} type="button" disabled={loading || !!pendingId} onClick={refresh}><RefreshCw size={16} aria-hidden />Обновить</button>
+            </div>
+            {issue && <p className={s.error} role="alert"><CircleAlert size={18} aria-hidden />{issue}</p>}
+            {notice && <p className={notice.failed ? s.error : s.success} role={notice.failed ? "alert" : "status"}>
+              {notice.failed ? <CircleAlert size={18} aria-hidden /> : <CircleCheck size={18} aria-hidden />}{notice.message}
+            </p>}
+            {loading ? <p className={s.empty} role="status">Загружаем заказы…</p> : activeOrders.length > 0
+              ? <OrdersTable label="Активные заказы" orders={activeOrders} pendingId={pendingId} onChange={changeOrder} onSelect={openOrder} />
+              : !issue && <div className={s.empty}><Inbox size={27} aria-hidden />
+                <h3>{orders.length ? "Нет активных заказов" : "Пока нет заказов"}</h3>
+                {!orders.length && <p>После оформления здесь появятся анкета и фотографии.</p>}
+              </div>}
+          </section>
+          {!loading && completedOrders.length > 0 &&
+            <details className={s.orders} open={showCompleted} onToggle={event => setShowCompleted(event.currentTarget.open)}>
+              <summary className={s.completedHead} ref={completedSummary}>
+                <CircleCheck size={19} aria-hidden />Завершённые
+                <span className={s.count}>{completedOrders.length}</span>
+                <ChevronDown className={s.completedArrow} size={18} aria-hidden />
+              </summary>
+              {showCompleted && <OrdersTable label="Завершённые заказы" orders={completedOrders} pendingId={pendingId} onChange={changeOrder} onSelect={openOrder} />}
+            </details>}
+        </>}
     </main>
   </div>;
 }
