@@ -422,7 +422,7 @@ export function OrderAdmin({ endpoint, headerAction, sessionIssue }: {
                   Завершённые
                   <span className={s.completedFigures}>
                     <span className={s.count}>{completedOrders.length}</span>
-                    <span className={s.completedTotal}>{completedPaidTotal}</span>
+                    <span className={s.completedTotal}>{completedPaidTotal} ₪</span>
                   </span>
                 </span>
                 <ChevronDown className={s.completedArrow} size={18} aria-hidden />
