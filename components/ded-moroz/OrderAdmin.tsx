@@ -15,6 +15,7 @@ import s from "./order-admin.module.css";
 
 const columns = ["Номер заказа", "Оформлен", "Дети", "Телефон", "Город", "Статус", "Оплата", "Действия"];
 const createdDate = new Intl.DateTimeFormat("ru-RU", { timeZone: "Asia/Jerusalem" });
+const paidTotalFormat = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
 const statusOptions = Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>);
 const paymentOptions = Object.entries(paymentStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>);
 
@@ -278,6 +279,10 @@ export function OrderAdmin({ endpoint, headerAction, sessionIssue }: {
   const item = orders.find(order => order.order_id === selected);
   const activeOrders = orders.filter(order => !isCompletedOrder(order));
   const completedOrders = orders.filter(isCompletedOrder);
+  const completedPaidCents = completedOrders.reduce((total, order) => (
+    order.payment_status === "paid" ? total + Math.round(order.amount_ils * 100) : total
+  ), 0);
+  const completedPaidTotal = paidTotalFormat.format(completedPaidCents / 100);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -410,9 +415,16 @@ export function OrderAdmin({ endpoint, headerAction, sessionIssue }: {
           </section>
           {!loading && completedOrders.length > 0 &&
             <details className={s.orders} open={showCompleted} onToggle={event => setShowCompleted(event.currentTarget.open)}>
-              <summary className={s.completedHead} ref={completedSummary}>
-                <CircleCheck size={19} aria-hidden />Завершённые
-                <span className={s.count}>{completedOrders.length}</span>
+              <summary className={s.completedHead} ref={completedSummary}
+                aria-label={`Завершённые ${completedOrders.length}. Сумма оплат в шекелях ${completedPaidTotal}`}>
+                <CircleCheck size={19} aria-hidden />
+                <span className={s.completedLabel}>
+                  Завершённые
+                  <span className={s.completedFigures}>
+                    <span className={s.count}>{completedOrders.length}</span>
+                    <span className={s.completedTotal}>{completedPaidTotal}</span>
+                  </span>
+                </span>
                 <ChevronDown className={s.completedArrow} size={18} aria-hidden />
               </summary>
               {showCompleted && <OrdersTable label="Завершённые заказы" orders={completedOrders} pendingId={pendingId} onChange={changeOrder} onSelect={openOrder} />}
