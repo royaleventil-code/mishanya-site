@@ -3,6 +3,7 @@ import { SiteFooter } from "@/components/home/SiteFooter";
 import { notFound } from "next/navigation";
 import { PROGRAMS, getProgramById } from "@/data/programs";
 import { PublicHeader } from "@/components/PublicHeader";
+import { createPageMetadata } from "@/lib/seo";
 import { RedirectToAll } from "../RedirectToAll";
 
 type Props = {
@@ -23,18 +24,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     };
   }
 
+  const path = `/ru/programs/${program.id}`;
   return {
-    title: `${program.title} | Все программы Мишани`,
-    description:
-      program.tagline ??
-      "Программа детского праздника с ценой, составом и возможностью уточнить детали в новом каталоге.",
-    alternates: {
-      canonical: `/ru/programs/${program.id}`,
-    },
-    robots: {
-      index: true,
-      follow: true,
-    },
+    ...createPageMetadata({
+      title: `${program.title} | Все программы Мишани`,
+      description:
+        program.tagline ??
+        "Программа детского праздника с ценой, составом и возможностью уточнить детали в новом каталоге.",
+      path,
+      image: program.cover,
+    }),
+    alternates: { canonical: path },
   };
 }
 

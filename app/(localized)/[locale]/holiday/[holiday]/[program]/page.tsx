@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { NEW_YEAR_PROGRAMS, NEW_YEAR_PHOTO_SIZE, NEW_YEAR_VIDEO_GREETING_ID, newYearPath, newYearProgram } from "@/data/new-year";
+import { NEW_YEAR_PROGRAMS, NEW_YEAR_VIDEO_GREETING_ID, newYearPath, newYearProgram } from "@/data/new-year";
 import { isLocale } from "@/lib/i18n";
-import { createPageMetadata, siteUrl } from "@/lib/seo";
+import { createNewYearProgramMetadata } from "@/lib/new-year-seo";
+import { siteUrl } from "@/lib/seo";
 import { NewYearShell } from "@/components/new-year/NewYearShell";
 import { NewYearProgram } from "@/components/new-year/NewYearProgram";
 import { NewYearVideoGreeting } from "@/components/new-year/NewYearVideoGreeting";
@@ -18,12 +19,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, holiday, program: id } = await params;
   const program = newYearProgram(id);
   if (!isLocale(locale) || holiday !== "new-year" || !program) return {};
-  const [imageWidth, imageHeight] = NEW_YEAR_PHOTO_SIZE[program.photo ?? "winter"];
-  return createPageMetadata({
-    title: `${program.name[locale]} | ${locale === "ru" ? "Новый год с Мишаней" : "נובי גוד עם מישניה"}`,
-    description: program.description[locale], path: newYearPath(locale, id), locale,
-    image: `/new-year/${program.photo ?? "winter"}-1000.webp`, imageWidth, imageHeight,
-  });
+  return createNewYearProgramMetadata(program, locale);
 }
 
 export default async function ProgramPage({ params }: Props) {
