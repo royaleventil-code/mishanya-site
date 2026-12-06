@@ -7,7 +7,7 @@ import { Banknote, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, MapPin,
 import { BidiText } from "@/components/BidiText";
 import { ProgramDiscount } from "@/components/ProgramDiscount";
 import type { Addon, AudienceContext, Hero, Program, SegmentId } from "@/lib/types";
-import { filterHeroes, filterPrograms } from "@/lib/filtering";
+import { filterHeroes, filterPrograms, getProgramCover } from "@/lib/filtering";
 import { sortHeroes } from "@/lib/heroOrder";
 import { getDictionary } from "@/lib/dictionaries";
 import type { Locale } from "@/lib/i18n";
@@ -340,34 +340,6 @@ function girlHeroIdsForSlot(
   const ageGroup = girlAgeGroup(audience);
   if (!ageGroup) return null;
   return [...(kind === "costume" ? GIRL_COSTUME_HERO_IDS[ageGroup] : GIRL_MASCOT_HERO_IDS[ageGroup])];
-}
-
-function matchesAudienceCover(
-  rule: NonNullable<Program["audienceCovers"]>[number],
-  segment: SegmentId,
-  audience?: AudienceContext,
-): boolean {
-  if (rule.segment && rule.segment !== segment) return false;
-  if (rule.gender && rule.gender !== audience?.gender) return false;
-  if (rule.age !== undefined && rule.age !== audience?.age) return false;
-  if (rule.minAge !== undefined && (audience?.age === undefined || audience.age < rule.minAge)) {
-    return false;
-  }
-  if (rule.maxAge !== undefined && (audience?.age === undefined || audience.age > rule.maxAge)) {
-    return false;
-  }
-  return true;
-}
-
-function getProgramCover(
-  program: Program,
-  segment: SegmentId,
-  audience?: AudienceContext,
-): string | undefined {
-  return (
-    program.audienceCovers?.find((rule) => matchesAudienceCover(rule, segment, audience))?.cover ??
-    program.cover
-  );
 }
 
 export function ProgramsSection({ locale = "ru", segment, accent, programs, heroes, audience }: Props) {

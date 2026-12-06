@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "include": [
+    "/api/*",
+    "/all",
+    "/all/",
+    "/boy/*",
+    "/girl/*",
+    "/ru/all",
+    "/ru/all/",
+    "/ru/boy/*",
+    "/ru/girl/*",
+    "/he/all",
+    "/he/all/",
+    "/he/boy/*",
+    "/he/girl/*"
+  ],
+  "exclude": []
+}

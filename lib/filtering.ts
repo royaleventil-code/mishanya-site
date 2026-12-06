@@ -17,6 +17,17 @@ export function matchesVisibilityRule(
   return true;
 }
 
+export function getProgramCover(
+  program: Program,
+  segment: SegmentId,
+  audience?: AudienceContext,
+): string | undefined {
+  return (
+    program.audienceCovers?.find((rule) => matchesVisibilityRule(rule, segment, audience))?.cover ??
+    program.cover
+  );
+}
+
 export function filterPrograms(
   programs: Program[],
   segment: SegmentId,
