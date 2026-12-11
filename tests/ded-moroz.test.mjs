@@ -63,20 +63,26 @@ test("each child needs explicit stress, valid age and a distinct spoken name", (
   assert.ok(validateDraft({...d,whatsapp:"050-12"},4).whatsapp);
   assert.equal(whatsappContactDigits("+1 (202) 555-0147"), "12025550147");
 });
-test("individual facts accept free text and require a nonempty answer", () => {
+test("individual book entries accept up to 55 characters including spaces for each child", () => {
   const d = draft(1);
   const child = d.children[0];
-  child.fact_learned = "С папой путешествует по разным местам.\nБольше всего понравилось в תל אביב! ❤️";
+  child.fact_learned = "Рисует с папой.\nЛюбит תל אביב! ❤️";
   assert.deepEqual(allDraftIssues(d), {});
   assert.deepEqual(orderFromDraft(d, "DM-2026-0001", new Date()).children[0].facts, [child.fact_learned]);
 
   child.fact_learned = " \n ";
   assert.deepEqual(Object.keys(validateDraft(d, 1)), ["child-0-fact_learned"]);
+  const two = draft(2);
+  for (const child of two.children) child.fact_learned = "а".repeat(53) + " я";
+  assert.deepEqual(allDraftIssues(two), {});
+  for (const child of two.children) child.fact_learned += " ";
+  assert.deepEqual(Object.keys(allDraftIssues(two)), ["child-0-fact_learned", "child-1-fact_learned"]);
+
   const family = draft(3);
-  family.shared_fact = "Любим вас!";
+  family.shared_fact = "а".repeat(40);
   assert.deepEqual(allDraftIssues(family), {});
-  assert.equal(orderFromDraft(family, "DM-2026-0002", new Date()).shared_fact, "Любим вас!");
-  for (const shared_fact of ["", "Любим вас!\nМама и папа", "а".repeat(61)]) {
+  assert.equal(orderFromDraft(family, "DM-2026-0002", new Date()).shared_fact, family.shared_fact);
+  for (const shared_fact of ["", "Любим вас!\nМама и папа", "а".repeat(41)]) {
     assert.ok(validateDraft({ ...family, shared_fact }, 2).shared_fact);
   }
 });
@@ -131,7 +137,7 @@ test("orders for one to four children reach matching folders and survive a retry
 test("editing legacy orders retains their pronunciation, good deeds and saved photo layout", () => {
   const order = orderFromDraft(draft(1), "DM-2026-0001", new Date());
   const legacy = {
-    ...order, children: [{ name: "Инна", name_pronounce: "Инна", age: 5, gender: "girl", fact_learned: "Научилась рисовать", fact_kind: "Помогла дедушке" }],
+    ...order, children: [{ name: "Инна", name_pronounce: "Инна", age: 5, gender: "girl", fact_learned: "а".repeat(70), fact_kind: "Помогла дедушке" }],
     parents_words: "Мы тобой гордимся", photos: { portrait: "photo1.jpg", activity: "photo2.jpg", drawing: "photo3.jpg", family: "photo4.jpg" },
   };
   delete legacy.family_photo;
@@ -144,6 +150,11 @@ test("editing legacy orders retains their pronunciation, good deeds and saved ph
   assert.equal(edited.amount_ils, 210);
   assert.deepEqual(edited.children, legacy.children);
   assert.deepEqual(edited.photos, legacy.photos);
+  edits.children[0].fact_learned = "б".repeat(56);
+  assert.ok(orderEditIssues(legacy, edits)["child-0-fact_learned"]);
+  edits.children[0].fact_learned = "б".repeat(55);
+  assert.deepEqual(orderEditIssues(legacy, edits), {});
+  assert.equal(orderWithEdits(legacy, edits, kept).children[0].fact_learned, edits.children[0].fact_learned);
   const olderFive = orderFromDraft(draft(5), "DM-2026-0002", new Date());
   assert.deepEqual(orderEditIssues(olderFive, orderEditDraft(olderFive)), {});
 });

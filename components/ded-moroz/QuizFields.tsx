@@ -1,11 +1,13 @@
 "use client";
 
 import { type ReactNode } from "react";
-import { cities, formattedName, isNamesake, isVowel, type Child, type Draft } from "@/shared/ded-moroz";
+import { childBookEntryMaxLength, cities, formattedName, isNamesake, isVowel, sharedBookEntryMaxLength, type Child, type Draft } from "@/shared/ded-moroz";
 import s from "./quiz.module.css";
 
 type Issues = Record<string, string>;
 type Change = (value: string) => void;
+const bookEntryHint = (max: number) => `До ${max} символов с пробелами.`;
+
 export function TextField({ id, label, value, onChange, error, hint, max, placeholder, type = "text", multiline, autoComplete, inputMode }: {
   id: string; label: string; value: string; onChange: Change; error?: string; hint?: string; max?: number; placeholder?: string; type?: string; multiline?: boolean; autoComplete?: string; inputMode?: "numeric" | "decimal";
 }) {
@@ -53,7 +55,8 @@ export function ChildrenFields({ childrenData, errors, edit, editing = false }: 
       </div>
       {(editing || childrenData.length <= 2) && <TextField id={prefix + "fact_learned"}
         label={editing ? "Запись в книгу" : childrenData.length === 1 ? "Чем ребёнок занимается или чему научился за год?" : "Запись в волшебную книгу"}
-        multiline value={child.fact_learned} placeholder="Например, теперь катается на велосипеде"
+        multiline value={child.fact_learned} max={childBookEntryMaxLength} placeholder="Например, теперь катается на велосипеде"
+        hint={bookEntryHint(childBookEntryMaxLength)}
         error={errors[prefix + "fact_learned"]} onChange={fact_learned => edit(index, { fact_learned })} />}
       {editing && <TextField id={prefix + "fact_kind"} label="Доброе дело" multiline value={child.fact_kind ?? ""}
         onChange={fact_kind => edit(index, { fact_kind })} />}
@@ -65,7 +68,7 @@ export function FamilyFields({ draft, errors, change }: {draft: Draft; errors: I
     <SelectField id="city" label="В каком городе живёт семья?" value={draft.city} error={errors.city} onChange={city => change({ city })}><option value="">Выберите город</option>{cities.map(city => <option key={city}>{city}</option>)}</SelectField>
     {draft.city === "Другой" && <TextField id="otherCity" label="Название города" value={draft.otherCity} max={40} error={errors.city} onChange={otherCity => change({ otherCity })} />}
     {draft.children_count === 3 && <TextField id="shared_fact" label="Одна запись в книгу для всех троих"
-      hint="Напишите строку о детях вместе или короткое послание от родителей." max={60}
+      hint={`${bookEntryHint(sharedBookEntryMaxLength)} Напишите строку о детях вместе или короткое послание от родителей.`} max={sharedBookEntryMaxLength}
       value={draft.shared_fact} placeholder="Например, мы очень вами гордимся!"
       error={errors.shared_fact} onChange={shared_fact => change({ shared_fact })} />}
   </>;

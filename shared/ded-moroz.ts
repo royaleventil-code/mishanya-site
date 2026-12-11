@@ -17,6 +17,8 @@ export const newDraft = (): Draft => ({
   parentName: "", whatsapp: "", email: "", consent: false,
 });
 export const counts = [1, 2, 3, 4];
+export const childBookEntryMaxLength = 55;
+export const sharedBookEntryMaxLength = 40;
 export const orderRequestKeyPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export const orderCodePattern = /^DM-(\d{4})-(\d{4,12})$/;
 export const secondVideoUnavailable = "Скидка на второй ролик по этому заказу уже использована или недоступна.";
@@ -141,7 +143,11 @@ export function validateDraft(draft: Draft, step: number, storedCount?: number):
       if (!["boy", "girl"].includes(child.gender)) errors[id + "gender"] = "Выберите пол ребёнка.";
       const age = String(child.age).trim();
       if (!/^\d+$/.test(age) || !Number.isSafeInteger(Number(age))) errors[id + "age"] = "Укажите возраст целым числом лет.";
-      if (!editing && draft.children_count <= 2 && !child.fact_learned.trim()) errors[id + "fact_learned"] = "Добавьте запись о ребёнке.";
+      if (editing || draft.children_count <= 2) {
+        const entry = child.fact_learned;
+        if (entry.length > childBookEntryMaxLength) errors[id + "fact_learned"] = `Сократите запись до ${childBookEntryMaxLength} символов с пробелами.`;
+        else if (!editing && !entry.trim()) errors[id + "fact_learned"] = "Добавьте запись о ребёнке.";
+      }
     });
   }
   if (step === 2) {
@@ -149,7 +155,8 @@ export function validateDraft(draft: Draft, step: number, storedCount?: number):
     if (!city || city.length > 40) errors.city = "Укажите город.";
     if (draft.children_count === 3) {
       const line = draft.shared_fact.trim();
-      if ((!editing && !line) || line.length > 60 || /[\r\n]/.test(line)) errors.shared_fact = "Добавьте одну строку до 60 знаков.";
+      if ((!editing && !line) || draft.shared_fact.length > sharedBookEntryMaxLength || /[\r\n]/.test(line))
+        errors.shared_fact = `Добавьте одну строку до ${sharedBookEntryMaxLength} символов с пробелами.`;
     }
   }
   if (step === 4) {
@@ -270,6 +277,7 @@ function draftFieldValues(draft: OrderEditDraft): Record<string, string> {
     fields[prefix + "distinction"] = identities;
     fields[prefix + "gender"] = child.gender;
     fields[prefix + "age"] = child.age;
+    fields[prefix + "fact_learned"] = child.fact_learned;
   });
   return fields;
 }
