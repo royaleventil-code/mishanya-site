@@ -21,6 +21,8 @@ test("builds the approved client message exactly", () => {
       "",
       "https://mishanya-show.com/my-event#token=safe",
       "",
+      "Если вам нужно фото приглашения, пожалуйста, напишите: \"Мне нужно фото приглашения\", и я вам его сделаю.",
+      "",
       "Если приглашение вам неактуально, просто не обращайте внимания на это сообщение.",
     ].join("\n"),
   );
@@ -456,6 +458,7 @@ test("processes a closed deal twice without creating a duplicate event", async (
     const sent = await processRsvpClientMessageSend(env, queuedMessages[1].body);
     assert.equal(sent.status, "accepted");
     assert.equal(db.messages.get("18123:rsvp_client_invitation").status, "accepted");
+    assert.equal(db.messages.get("18123:rsvp_client_invitation").template_version, "rsvp-client-ru-v2");
     assert.equal(db.messages.get("18123:rsvp_client_invitation").attempts, 2);
     assert.equal(olchatCalls.length, 2);
     assert.equal(olchatCalls[0].method, "GET");

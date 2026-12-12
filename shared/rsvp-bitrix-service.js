@@ -13,7 +13,7 @@ const MAX_TOKEN_ATTEMPTS = 5;
 const WRITEBACK_LEASE_MS = 2 * 60 * 1000;
 const RSVP_ACTIVITY_MARKER_PREFIX = "[MISHANYA_RSVP_DEAL:";
 const RSVP_CLIENT_MESSAGE_KIND = "rsvp_client_invitation";
-const RSVP_CLIENT_MESSAGE_TEMPLATE_VERSION = "rsvp-client-ru-v1";
+const RSVP_CLIENT_MESSAGE_TEMPLATE_VERSION = "rsvp-client-ru-v2";
 const RSVP_CLIENT_MESSAGE_DELAY_SECONDS = 10 * 60;
 const RSVP_CLIENT_MESSAGE_MODES = new Set(["off", "dry-run", "test", "live"]);
 const RSVP_CLIENT_MESSAGE_TERMINAL_STATUSES = new Set([
@@ -312,6 +312,8 @@ export function buildRsvpClientMessage(clientName, childName, manageUrl) {
     "В нём уже указаны дата, время и место праздника. По ссылке вы сможете проверить информацию, отправить приглашение гостям и видеть ответы гостей в своём кабинете.",
     "",
     safeManageUrl,
+    "",
+    "Если вам нужно фото приглашения, пожалуйста, напишите: \"Мне нужно фото приглашения\", и я вам его сделаю.",
     "",
     "Если приглашение вам неактуально, просто не обращайте внимания на это сообщение.",
   ].join("\n");
