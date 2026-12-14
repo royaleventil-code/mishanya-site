@@ -27,11 +27,11 @@ import {
   type ProofLinkImage,
 } from "@/data/social-proof";
 import { getDictionary } from "@/lib/dictionaries";
+import { GOOGLE_PLACE_URL } from "@/lib/google-reviews";
 import { type Locale } from "@/lib/i18n";
 import { getPageCopy, localizeProofImageAlt, localizeProofLinkLabel } from "@/lib/page-copy";
 import { WA_DISPLAY, getWhatsAppMessages, whatsappLink } from "@/lib/whatsapp";
 
-const FB_REVIEWS = "https://www.facebook.com/royaleventisrael/reviews/?ref=page_internal";
 const YT_CHANNEL = "https://www.youtube.com/channel/UCo189jVSku-2H_0Rgrw9JCw";
 const INSTAGRAM = "https://www.instagram.com/show.mishanya/";
 const PROOF_SETS = [
@@ -117,12 +117,12 @@ export default function GalleryContent({ locale = "ru" }: { locale?: Locale }) {
           {/* Buttons */}
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <a
-              href={FB_REVIEWS}
+              href={GOOGLE_PLACE_URL}
               target="_blank"
               rel="noreferrer"
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-zinc-950 px-5 py-3 text-sm font-bold text-white transition hover:bg-zinc-800 active:scale-95"
             >
-              <BidiText locale={locale}>{copy.hero.facebook}</BidiText>
+              <BidiText locale={locale}>{copy.hero.reviewsCta}</BidiText>
               <ArrowIcon className="h-4 w-4" strokeWidth={2.6} />
             </a>
             <a
@@ -210,8 +210,8 @@ export default function GalleryContent({ locale = "ru" }: { locale?: Locale }) {
               <Stars />
             </span>
             <span className="text-base font-bold text-zinc-900"><BidiText locale={locale}>{copy.reviews.rating}</BidiText></span>
-            <span className="text-sm text-[var(--color-ink-soft)]"><BidiText locale={locale}>{copy.reviews.suffix}</BidiText></span>
           </div>
+          <p className="mt-3 text-sm text-[var(--color-ink-soft)]"><BidiText locale={locale}>{copy.reviews.suffix}</BidiText></p>
 
           <div className="hide-scrollbar mt-8 flex gap-3 overflow-x-auto pb-2 sm:gap-4">
             {REVIEWS.map((item, i) => (
@@ -221,13 +221,13 @@ export default function GalleryContent({ locale = "ru" }: { locale?: Locale }) {
 
           <div className="mt-6">
             <a
-              href={FB_REVIEWS}
+              href={GOOGLE_PLACE_URL}
               target="_blank"
               rel="noreferrer"
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-zinc-950 px-5 py-3 text-sm font-bold text-white transition hover:bg-zinc-800 active:scale-95"
             >
               <MessageCircle className="h-4 w-4" strokeWidth={2.4} />
-              <BidiText locale={locale}>{copy.reviews.allFacebook}</BidiText>
+              <BidiText locale={locale}>{copy.reviews.reviewsCta}</BidiText>
               <ArrowIcon className="h-4 w-4" strokeWidth={2.6} />
             </a>
           </div>

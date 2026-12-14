@@ -1,4 +1,5 @@
 import type { Locale } from "@/lib/i18n";
+import { GOOGLE_PLACE_URL, googleReviews } from "@/lib/google-reviews";
 
 export type Dictionary = {
   brand: {
@@ -73,7 +74,7 @@ export type Dictionary = {
       partiesCaption: string;
       advantages: readonly {
         value: string;
-        counter?: { from: number; to: number; suffix?: string };
+        href?: string;
         label: string;
         color: string;
       }[];
@@ -104,7 +105,7 @@ export type Dictionary = {
     socialProof: {
       title: string;
       description: string;
-      facebook: string;
+      reviewsCta: string;
       video: string;
       photoAlt: string;
     };
@@ -167,7 +168,7 @@ export type Dictionary = {
       title: string;
       steps: readonly { title: string; desc: string; color: string }[];
     };
-    trust: readonly { value: string; label: string; color: string }[];
+    trust: readonly { value: string; label: string; color: string; href?: string }[];
     faq: {
       eyebrow: string;
       title: string;
@@ -276,32 +277,30 @@ export const DICTIONARIES = {
     },
     home: {
       hero: {
-        badge: "5,0 · 783 отзыва · 11 лет в Израиле",
+        badge: googleReviews.ru.summary,
         titleStart: "Праздник",
         titleAccent: "мечты",
         titleEnd: "для вашего ребёнка",
         programsCta: "Смотреть программы",
         personalCta: "Подобрать под ребёнка",
         imageAlt: "Герои и персонажи Мишани для детского праздника",
-        ratingCaption: "783 отзыва",
+        ratingCaption: googleReviews.ru.caption,
         partiesCaption: "праздников",
         advantages: [
           {
             value: "11 лет",
-            counter: { from: 1, to: 11, suffix: " лет" },
             label: "дарим праздники в Израиле",
             color: "#ff9f0a",
           },
           {
             value: "10 000+",
-            counter: { from: 1000, to: 10000, suffix: "+" },
             label: "праздников провели",
             color: "#0a84ff",
           },
           {
-            value: "783",
-            counter: { from: 0, to: 783 },
-            label: "отзыва родителей · 5,0",
+            value: googleReviews.ru.count,
+            href: GOOGLE_PLACE_URL,
+            label: googleReviews.ru.label,
             color: "#ff375f",
           },
           {
@@ -316,7 +315,7 @@ export const DICTIONARIES = {
         title: "Выберите праздник по душе",
         description:
           "Готовые программы с понятной ценой. Любую адаптируем под героя, возраст и формат вашего ребёнка.",
-        priceNote: "Базовая программа - 1 300 ₪; ниже - популярные варианты, чаще всего 2 000 ₪.",
+        priceNote: "«Старт» на 60 минут — 1 300 ₪. «Стандарт» на 90 минут — 1 500 ₪.",
         allCta: "Все программы и цены",
       },
       heroesStrip: {
@@ -374,10 +373,10 @@ export const DICTIONARIES = {
         ],
       },
       socialProof: {
-        title: "5,0 из 5 · 783 отзыва родителей",
+        title: googleReviews.ru.summary,
         description:
           "Семьи возвращаются к нам год за годом и приводят друзей. Лучшее доказательство - реальные фото, видео и отзывы.",
-        facebook: "Отзывы в Facebook",
+        reviewsCta: googleReviews.ru.cta,
         video: "Видео с праздников",
         photoAlt: "Фото с детского праздника Мишани",
       },
@@ -387,7 +386,7 @@ export const DICTIONARIES = {
         items: [
           {
             q: "Сколько стоит детский праздник?",
-            a: "Базовая программа стоит 1 300 ₪. У нас есть много вариантов программ: в среднем полноценный праздник стоит 1 500–2 000 ₪. Итоговая стоимость зависит от выбранной программы и дополнительных опций.",
+            a: "«Старт» на 60 минут стоит 1 300 ₪, «Стандарт» на 90 минут — 1 500 ₪. В обеих программах один аниматор. Итоговая цена зависит от программы и дополнительных опций.",
           },
           {
             q: "Где вы проводите праздники?",
@@ -565,7 +564,7 @@ export const DICTIONARIES = {
       trust: [
         { value: "10 000+", label: "праздников", color: "#0a84ff" },
         { value: "11 лет", label: "в Израиле", color: "#5e5ce6" },
-        { value: "783", label: "отзыва 5★", color: "#ff9f0a" },
+        { value: googleReviews.ru.count, label: googleReviews.ru.label, href: GOOGLE_PLACE_URL, color: "#ff9f0a" },
         { value: "100M", label: "просмотров YouTube", color: "#ff375f" },
       ],
       faq: {
@@ -693,32 +692,30 @@ export const DICTIONARIES = {
     },
     home: {
       hero: {
-        badge: "5.0 · 783 ביקורות · 11 שנים בישראל",
+        badge: googleReviews.he.summary,
         titleStart: "יום הולדת",
         titleAccent: "מהחלומות",
         titleEnd: "לילד או לילדה שלכם",
         programsCta: "לצפייה בתוכניות",
         personalCta: "התאמה אישית",
         imageAlt: "דמויות וגיבורים של מישניה ליום הולדת לילדים",
-        ratingCaption: "783 ביקורות",
+        ratingCaption: googleReviews.he.caption,
         partiesCaption: "אירועים",
         advantages: [
           {
             value: "11 שנים",
-            counter: { from: 1, to: 11, suffix: " שנים" },
             label: "יוצרים חגיגות בישראל",
             color: "#ff9f0a",
           },
           {
             value: "10,000+",
-            counter: { from: 1000, to: 10000, suffix: "+" },
             label: "אירועים שכבר הפקנו",
             color: "#0a84ff",
           },
           {
-            value: "783",
-            counter: { from: 0, to: 783 },
-            label: "ביקורות הורים · 5.0",
+            value: googleReviews.he.count,
+            href: GOOGLE_PLACE_URL,
+            label: googleReviews.he.label,
             color: "#ff375f",
           },
           {
@@ -733,7 +730,7 @@ export const DICTIONARIES = {
         title: "בחרו את החגיגה שמתאימה לכם",
         description:
           "תוכניות מוכנות להפעלות לילדים, במחיר ברור. כל תוכנית אפשר להתאים לילד או לילדה: לגיל, לדמות ולפורמט.",
-        priceNote: "תוכנית בסיסית: 1,300 ₪; למטה תמצאו אפשרויות פופולריות, לרוב סביב 2,000 ₪.",
+        priceNote: 'תוכנית "סטארט" ל־60 דקות עולה 1,300 ₪ ותוכנית "סטנדרט" ל־90 דקות עולה 1,500 ₪.',
         allCta: "כל התוכניות והמחירים",
       },
       heroesStrip: {
@@ -791,10 +788,10 @@ export const DICTIONARIES = {
         ],
       },
       socialProof: {
-        title: "5.0 מתוך 5 · 783 ביקורות הורים",
+        title: googleReviews.he.summary,
         description:
           "משפחות חוזרות אלינו שנה אחרי שנה ומביאות חברים. ההוכחה הכי טובה היא תמונות, סרטונים וביקורות אמיתיות.",
-        facebook: "ביקורות ב־Facebook",
+        reviewsCta: googleReviews.he.cta,
         video: "סרטונים מאירועים",
         photoAlt: "תמונה מיום הולדת לילדים של מישניה",
       },
@@ -804,7 +801,7 @@ export const DICTIONARIES = {
         items: [
           {
             q: "כמה עולה יום הולדת לילדים?",
-            a: "התוכנית הבסיסית עולה 1,300 ₪. יש לנו מגוון רחב של תוכניות: חגיגה מלאה עולה בממוצע 1,500–2,000 ₪. המחיר הסופי תלוי בתוכנית ובתוספות שתבחרו.",
+            a: 'תוכנית "סטארט" ל־60 דקות עולה 1,300 ₪ ותוכנית "סטנדרט" ל־90 דקות עולה 1,500 ₪. שתי התוכניות כוללות מפעיל אחד. המחיר הסופי תלוי בתוכנית ובתוספות שתבחרו.',
           },
           {
             q: "איפה אתם עושים אירועים?",
@@ -982,7 +979,7 @@ export const DICTIONARIES = {
       trust: [
         { value: "10,000+", label: "אירועים", color: "#0a84ff" },
         { value: "11 שנים", label: "בישראל", color: "#5e5ce6" },
-        { value: "783", label: "ביקורות 5★", color: "#ff9f0a" },
+        { value: googleReviews.he.count, label: googleReviews.he.label, href: GOOGLE_PLACE_URL, color: "#ff9f0a" },
         { value: "100M", label: "צפיות YouTube", color: "#ff375f" },
       ],
       faq: {

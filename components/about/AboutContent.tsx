@@ -19,6 +19,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { BidiText } from "@/components/BidiText";
 import { PublicHeader } from "@/components/PublicHeader";
 import { getDictionary } from "@/lib/dictionaries";
+import { GOOGLE_PLACE_URL, googleReviews } from "@/lib/google-reviews";
 import { localePath, type Locale } from "@/lib/i18n";
 import { getPageCopy } from "@/lib/page-copy";
 import { WA_DISPLAY, getWhatsAppMessages, whatsappLink } from "@/lib/whatsapp";
@@ -130,15 +131,15 @@ export default function AboutContent({ locale = "ru" }: { locale?: Locale }) {
               />
             </div>
             {/* Floating rating badge */}
-            <div className="absolute -bottom-4 -left-2 flex items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow-[var(--shadow-card)] ring-1 ring-black/[0.04] sm:-left-4">
-              <span className="text-2xl font-black text-[#ffb400]" dir="ltr">5,0★</span>
+            <a href={GOOGLE_PLACE_URL} target="_blank" rel="noreferrer" className="absolute -bottom-4 -left-2 flex items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow-[var(--shadow-card)] ring-1 ring-black/[0.04] hover:shadow-lg sm:-left-4">
+              <span className="text-2xl font-black text-[#ffb400]" dir="ltr">{googleReviews[locale].score}★</span>
               <div className="leading-tight">
                 <p className="font-[family-name:var(--font-nunito)] text-sm font-black text-zinc-950">
                   <BidiText locale={locale}>{copy.hero.ratingTitle}</BidiText>
                 </p>
                 <p className="text-xs text-[var(--color-ink-soft)]"><BidiText locale={locale}>{copy.hero.ratingCaption}</BidiText></p>
               </div>
-            </div>
+            </a>
           </motion.div>
         </div>
       </section>

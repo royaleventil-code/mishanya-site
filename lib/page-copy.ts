@@ -1,4 +1,5 @@
 import type { Locale } from "@/lib/i18n";
+import { googleReviews } from "@/lib/google-reviews";
 
 type TextCard = {
   title: string;
@@ -78,7 +79,7 @@ type PageCopy = {
       title: string;
       description: string;
       rating: string;
-      facebook: string;
+      reviewsCta: string;
       youtube: string;
     };
     trust: readonly string[];
@@ -92,7 +93,7 @@ type PageCopy = {
       title: string;
       rating: string;
       suffix: string;
-      allFacebook: string;
+      reviewsCta: string;
     };
     videos: {
       eyebrow: string;
@@ -155,8 +156,8 @@ export const PAGE_COPY = {
         primaryCta: "Обсудить праздник",
         secondaryCta: "Наши программы",
         imageAlt: "Праздник Мишани: дети и любимые персонажи",
-        ratingTitle: "783 отзыва",
-        ratingCaption: "от счастливых семей",
+        ratingTitle: googleReviews.ru.caption,
+        ratingCaption: "Посмотреть отзывы",
       },
       statsIntro: {
         eyebrow: "Цифры, которым верят",
@@ -165,7 +166,7 @@ export const PAGE_COPY = {
       stats: [
         { value: "11", suffix: " лет", label: "дарим радость детям" },
         { value: "10 000", suffix: "+", label: "проведённых праздников" },
-        { value: "783", suffix: "★", label: "отзыва с оценкой 5,0" },
+        { value: googleReviews.ru.count, suffix: "", label: googleReviews.ru.label },
         { value: "80", suffix: "+", label: "любимых персонажей" },
       ],
       missionIntro: {
@@ -199,7 +200,7 @@ export const PAGE_COPY = {
         },
         {
           title: "Тысячи семей",
-          text: "783 честных отзыва с оценкой 5,0★ - родители возвращаются к нам год за годом и приводят друзей.",
+          text: "Родители возвращаются к нам год за годом и советуют нас друзьям.",
         },
         {
           title: "На русском и иврите",
@@ -305,8 +306,8 @@ export const PAGE_COPY = {
         title: "Реальные праздники и счастливые дети.",
         description:
           "Не верьте на слово - смотрите сами. Живые фото с мероприятий, видео шоу-программ и сотни отзывов родителей, которые возвращаются к нам год за годом.",
-        rating: "5,0 · 783 отзыва родителей",
-        facebook: "Отзывы в Facebook",
+        rating: googleReviews.ru.summary,
+        reviewsCta: googleReviews.ru.cta,
         youtube: "Видео на YouTube",
       },
       trust: [
@@ -326,9 +327,9 @@ export const PAGE_COPY = {
       reviews: {
         eyebrow: "Отзывы",
         title: "Что пишут родители",
-        rating: "5,0 · 783 отзыва",
-        suffix: " - настоящие отзывы из Facebook",
-        allFacebook: "Все отзывы в Facebook",
+        rating: googleReviews.ru.summary,
+        suffix: "Ниже — скриншоты отзывов из Facebook.",
+        reviewsCta: googleReviews.ru.cta,
       },
       videos: {
         eyebrow: "Видео",
@@ -420,8 +421,8 @@ export const PAGE_COPY = {
         primaryCta: "לדבר על החגיגה",
         secondaryCta: "התוכניות שלנו",
         imageAlt: "חגיגה של מישניה עם ילדים ודמויות אהובות",
-        ratingTitle: "783 ביקורות",
-        ratingCaption: "ממשפחות שמחות",
+        ratingTitle: googleReviews.he.caption,
+        ratingCaption: "לקריאת הביקורות",
       },
       statsIntro: {
         eyebrow: "מספרים שאפשר לסמוך עליהם",
@@ -430,7 +431,7 @@ export const PAGE_COPY = {
       stats: [
         { value: "11", suffix: " שנים", label: "משמחים ילדים" },
         { value: "10,000", suffix: "+", label: "אירועים שכבר התקיימו" },
-        { value: "783", suffix: "★", label: "ביקורות בדירוג 5.0" },
+        { value: googleReviews.he.count, suffix: "", label: googleReviews.he.label },
         { value: "80", suffix: "+", label: "דמויות אהובות" },
       ],
       missionIntro: {
@@ -464,7 +465,7 @@ export const PAGE_COPY = {
         },
         {
           title: "אלפי משפחות",
-          text: "783 ביקורות אמיתיות בדירוג 5.0★, והורים חוזרים אלינו שנה אחרי שנה ומביאים חברים.",
+          text: "הורים חוזרים אלינו שנה אחרי שנה וממליצים עלינו לחברים.",
         },
         {
           title: "בעברית וברוסית",
@@ -570,8 +571,8 @@ export const PAGE_COPY = {
         title: "אירועים אמיתיים וילדים מאושרים",
         description:
           "אל תסתפקו במילים, תראו בעצמכם. תמונות חיות מאירועים, סרטוני מופעים ומאות ביקורות הורים שחוזרים אלינו שנה אחרי שנה.",
-        rating: "5.0 · 783 ביקורות הורים",
-        facebook: "ביקורות ב־Facebook",
+        rating: googleReviews.he.summary,
+        reviewsCta: googleReviews.he.cta,
         youtube: "סרטונים ב־YouTube",
       },
       trust: [
@@ -591,9 +592,9 @@ export const PAGE_COPY = {
       reviews: {
         eyebrow: "ביקורות",
         title: "מה הורים כותבים",
-        rating: "5.0 · 783 ביקורות",
-        suffix: "ביקורות אמיתיות מ־Facebook",
-        allFacebook: "כל הביקורות ב־Facebook",
+        rating: googleReviews.he.summary,
+        suffix: "בהמשך מוצגים צילומי מסך של ביקורות מפייסבוק.",
+        reviewsCta: googleReviews.he.cta,
       },
       videos: {
         eyebrow: "סרטונים",

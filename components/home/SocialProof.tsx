@@ -5,6 +5,7 @@ import { ChevronRight } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { BidiText } from "@/components/BidiText";
 import { getDictionary } from "@/lib/dictionaries";
+import { GOOGLE_PLACE_URL } from "@/lib/google-reviews";
 import type { Locale } from "@/lib/i18n";
 
 const PHOTOS = [
@@ -15,7 +16,6 @@ const PHOTOS = [
   "/proof/girls-7-10/page-13.webp",
 ];
 
-const FB = "https://www.facebook.com/royaleventisrael/reviews/?ref=page_internal";
 const YT = "https://www.youtube.com/channel/UCo189jVSku-2H_0Rgrw9JCw";
 
 export function SocialProof({ locale = "ru" }: { locale?: Locale }) {
@@ -34,12 +34,12 @@ export function SocialProof({ locale = "ru" }: { locale?: Locale }) {
         </p>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <a
-            href={FB}
+            href={GOOGLE_PLACE_URL}
             target="_blank"
             rel="noreferrer"
             className="inline-flex items-center gap-1.5 rounded-full bg-zinc-950 px-5 py-3 text-sm font-bold text-white transition hover:bg-zinc-800 active:scale-95"
           >
-            <BidiText locale={locale}>{dict.home.socialProof.facebook}</BidiText>
+            <BidiText locale={locale}>{dict.home.socialProof.reviewsCta}</BidiText>
             <ChevronRight className={`h-4 w-4 ${locale === "he" ? "rotate-180" : ""}`} strokeWidth={2.6} />
           </a>
           <a

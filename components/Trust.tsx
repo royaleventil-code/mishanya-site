@@ -39,7 +39,19 @@ export function Trust({ locale = "ru" }: { locale?: Locale }) {
                 <BidiText locale={locale}>{s.value}</BidiText>
               </div>
               <div className="mt-2 whitespace-nowrap text-xs text-white/70 sm:text-sm">
-                <BidiText locale={locale}>{s.label}</BidiText>
+                {s.href ? (
+                  <a
+                    href={s.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`${s.value} ${s.label}`}
+                    className="after:absolute after:inset-0 hover:text-white hover:underline"
+                  >
+                    <BidiText locale={locale}>{s.label}</BidiText>
+                  </a>
+                ) : (
+                  <BidiText locale={locale}>{s.label}</BidiText>
+                )}
               </div>
             </motion.div>
           ))}

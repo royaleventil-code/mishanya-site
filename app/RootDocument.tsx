@@ -10,6 +10,7 @@ import { A11Y_BOOT_SCRIPT } from "@/lib/a11y";
 import type { Locale } from "@/lib/i18n";
 import { LOCALE_CONFIG } from "@/lib/i18n";
 import { getDictionary } from "@/lib/dictionaries";
+import { GOOGLE_PLACE_URL } from "@/lib/google-reviews";
 import {
   BRAND_ALIASES,
   HOME_WHATSAPP_PREVIEW_IMAGE,
@@ -108,10 +109,9 @@ function rootJsonLd(locale: Locale) {
       image: siteUrl(HOME_WHATSAPP_PREVIEW_IMAGE),
       telephone: "+972546163260",
       email: "royal.eventil@gmail.com",
-      priceRange: "₪1500-₪3000",
       foundingDate: "2015",
       availableLanguage: ["Russian", "Hebrew"],
-      hasMap: "https://www.google.com/maps/place/?q=place_id:ChIJcVYXCzq3HRURZpNp45P8WLY",
+      hasMap: GOOGLE_PLACE_URL,
       address: {
         "@type": "PostalAddress",
         addressLocality: "Kiryat Yam",
@@ -133,13 +133,6 @@ function rootJsonLd(locale: Locale) {
         { "@type": "Country", name: "Israel" },
       ],
       knowsLanguage: ["ru", "he"],
-      aggregateRating: {
-        "@type": "AggregateRating",
-        ratingValue: "5.0",
-        reviewCount: 783,
-        bestRating: 5,
-        worstRating: 1,
-      },
       contactPoint: {
         "@type": "ContactPoint",
         telephone: "+972546163260",
@@ -150,7 +143,7 @@ function rootJsonLd(locale: Locale) {
         "https://www.instagram.com/show.mishanya/",
         "https://www.facebook.com/royaleventisrael/",
         "https://www.youtube.com/channel/UCo189jVSku-2H_0Rgrw9JCw",
-        "https://www.google.com/maps/place/?q=place_id:ChIJcVYXCzq3HRURZpNp45P8WLY",
+        GOOGLE_PLACE_URL,
       ],
     },
   ];

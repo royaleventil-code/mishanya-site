@@ -3,25 +3,17 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronRight, MessageCircle, Snowflake } from "lucide-react";
+import { ArrowUpRight, ChevronRight, MessageCircle, Snowflake } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { BidiText } from "@/components/BidiText";
 import { DevPriceMenu, hasSeenHomeProgramsPopup } from "@/components/DevPriceMenu";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
-import { getDictionary } from "@/lib/dictionaries";
+import { getDictionary, type Dictionary } from "@/lib/dictionaries";
+import { GOOGLE_PLACE_URL, googleReviews } from "@/lib/google-reviews";
 import { localePath, type Locale } from "@/lib/i18n";
 import { getWhatsAppMessages, whatsappLink } from "@/lib/whatsapp";
 
-type HeroAdvantage = {
-  value: string;
-  counter?: {
-    from: number;
-    to: number;
-    suffix?: string;
-  };
-  label: string;
-  color: string;
-};
+type HeroAdvantage = Dictionary["home"]["hero"]["advantages"][number];
 
 type Dot = {
   left?: string;
@@ -208,13 +200,17 @@ export function HomeHero({ locale = "ru" }: { locale?: Locale }) {
       {/* content */}
       <div className="relative z-10 mx-auto grid max-w-6xl items-center gap-6 px-5 pb-14 pt-4 sm:px-6 md:grid-cols-2 md:gap-10 md:pb-24 md:pt-8">
         <motion.div variants={container} initial="hidden" animate="show">
-          <motion.div
+          <motion.a
+            href={GOOGLE_PLACE_URL}
+            target="_blank"
+            rel="noreferrer"
             variants={rise}
-            className="inline-flex items-center gap-2 rounded-full bg-white/70 px-3.5 py-1.5 text-xs font-bold text-zinc-700 shadow-sm ring-1 ring-black/5 backdrop-blur"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white/90 px-3.5 py-1.5 text-xs font-bold text-zinc-800 shadow-sm ring-1 ring-black/5 backdrop-blur transition-shadow hover:shadow-md"
           >
-            <span className="text-[#ffb400]">★★★★★</span>
+            <span className="text-[#ffb400]" aria-hidden>★★★★★</span>
             <span><BidiText locale={locale}>{hero.badge}</BidiText></span>
-          </motion.div>
+            <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden />
+          </motion.a>
 
           <motion.h1
             variants={rise}
@@ -232,12 +228,7 @@ export function HomeHero({ locale = "ru" }: { locale?: Locale }) {
             className="mt-5 grid max-w-xl grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3"
           >
             {hero.advantages.map((item) => (
-              <HeroStatCard
-                key={item.label}
-                locale={locale}
-                item={item}
-                reduce={reduce}
-              />
+              <HeroStatCard key={item.label} locale={locale} item={item} />
             ))}
           </motion.div>
 
@@ -332,10 +323,10 @@ export function HomeHero({ locale = "ru" }: { locale?: Locale }) {
             />
           </motion.div>
 
-          <div className="absolute -left-3 -top-4 rounded-2xl bg-white/90 px-3.5 py-2 shadow-lg ring-1 ring-black/5 backdrop-blur">
-            <div className="text-base font-black leading-none text-zinc-950" dir="ltr">★ 5,0</div>
+          <a href={GOOGLE_PLACE_URL} target="_blank" rel="noreferrer" className="absolute -left-3 -top-4 rounded-2xl bg-white/90 px-3.5 py-2 shadow-lg ring-1 ring-black/5 backdrop-blur hover:bg-white">
+            <div className="text-base font-black leading-none text-zinc-950" dir="ltr">★ {googleReviews[locale].score}</div>
             <div className="mt-0.5 text-[10px] font-semibold text-[var(--color-ink-soft)]"><BidiText locale={locale}>{hero.ratingCaption}</BidiText></div>
-          </div>
+          </a>
           <div className="absolute -bottom-4 -right-3 rounded-2xl bg-white/90 px-3.5 py-2 text-end shadow-lg ring-1 ring-black/5 backdrop-blur">
             <div className="text-base font-black leading-none text-[#0a84ff]" dir="ltr">
               {hero.advantages[1]?.value ?? "10 000+"}
@@ -348,130 +339,31 @@ export function HomeHero({ locale = "ru" }: { locale?: Locale }) {
   );
 }
 
-function HeroStatCard({
-  locale,
-  item,
-  reduce,
-}: {
-  locale: Locale;
-  item: HeroAdvantage;
-  reduce: boolean | null;
-}) {
-  return (
-    <div className="relative min-h-[74px] overflow-hidden rounded-2xl bg-white/78 px-3 py-2.5 shadow-sm ring-1 ring-black/5 backdrop-blur">
-      <div
+function HeroStatCard({ locale, item }: { locale: Locale; item: HeroAdvantage }) {
+  const classes = "relative min-h-[74px] overflow-hidden rounded-2xl bg-white/78 px-3 py-2.5 shadow-sm ring-1 ring-black/5 backdrop-blur";
+  const content = (
+    <>
+      <span
         aria-hidden
         className="absolute inset-x-0 top-0 h-px opacity-70"
         style={{ background: `linear-gradient(90deg, transparent, ${item.color}, transparent)` }}
       />
-      <div
-        className="font-[family-name:var(--font-nunito)] text-xl font-black leading-none sm:text-2xl"
+      <span
+        className="block whitespace-nowrap font-[family-name:var(--font-nunito)] text-xl font-black leading-none sm:text-2xl"
         style={{ color: item.color }}
       >
-        {item.counter ? (
-          <OdometerCounter
-            locale={locale}
-            value={item.value}
-            from={item.counter.from}
-            to={item.counter.to}
-            suffix={item.counter.suffix}
-            reduce={reduce}
-          />
-        ) : (
-          <BidiText locale={locale}>{item.value}</BidiText>
-        )}
-      </div>
-      <div className="mt-1 text-[11px] font-bold leading-snug text-[var(--color-ink-soft)] sm:text-xs">
-        <BidiText locale={locale}>{item.label}</BidiText>
-      </div>
-    </div>
-  );
-}
-
-function OdometerCounter({
-  locale,
-  value,
-  from,
-  to,
-  suffix = "",
-  reduce,
-}: {
-  locale: Locale;
-  value: string;
-  from: number;
-  to: number;
-  suffix?: string;
-  reduce: boolean | null;
-}) {
-  const [current, setCurrent] = useState(reduce ? to : from);
-
-  useEffect(() => {
-    if (reduce) return;
-
-    let frame = 0;
-    const duration = 2200;
-
-    const tick = (startTime: number) => {
-      const step = (now: number) => {
-        const progress = Math.min((now - startTime) / duration, 1);
-        const eased = 1 - Math.pow(1 - progress, 3);
-        setCurrent(Math.round(from + (to - from) * eased));
-
-        if (progress < 1) {
-          frame = window.requestAnimationFrame(step);
-        }
-      };
-
-      frame = window.requestAnimationFrame(step);
-    };
-
-    frame = window.requestAnimationFrame((startTime) => {
-      setCurrent(from);
-      tick(startTime);
-    });
-
-    return () => {
-      window.cancelAnimationFrame(frame);
-    };
-  }, [from, reduce, to]);
-
-  if (reduce) {
-    return (
-      <bdi dir="ltr" className="whitespace-nowrap">
-        {value}
-      </bdi>
-    );
-  }
-
-  const formattedValue = formatOdometerNumber(current, locale);
-  const finalValue = formatOdometerNumber(to, locale);
-  const needsSuffixGap = suffix.startsWith(" ");
-  const visibleSuffix = needsSuffixGap ? suffix.trimStart() : suffix;
-
-  return (
-    <span
-      aria-label={value}
-      className="inline-flex items-baseline whitespace-nowrap tabular-nums"
-      dir="ltr"
-      role="text"
-    >
-      <span
-        className="inline-block text-left"
-        style={{ minWidth: `${finalValue.length * 0.56}em` }}
-        aria-hidden
-      >
-        {formattedValue}
+        <BidiText locale={locale}>{item.value}</BidiText>
       </span>
-      {visibleSuffix && (
-        <span aria-hidden className={needsSuffixGap ? "ml-1" : undefined}>
-          {visibleSuffix}
-        </span>
-      )}
-    </span>
+      <span className="mt-1 block text-[11px] font-bold leading-snug text-[var(--color-ink-soft)] sm:text-xs">
+        <BidiText locale={locale}>{item.label}</BidiText>
+      </span>
+    </>
   );
-}
-
-function formatOdometerNumber(value: number, locale: Locale): string {
-  const numberLocale = locale === "he" ? "en-US" : "ru-RU";
-  return Math.max(0, value).toLocaleString(numberLocale).replace(/\u00a0/g, " ");
+  return item.href ? (
+    <a href={item.href} target="_blank" rel="noreferrer" className={`${classes} hover:bg-white hover:shadow-md`}>
+      {content}
+    </a>
+  ) : (
+    <div className={classes}>{content}</div>
+  );
 }

@@ -1,11 +1,12 @@
 "use client";
 
 import { motion, useReducedMotion } from "framer-motion";
+import { googleReviews } from "@/lib/google-reviews";
 
 const STATS = [
   { value: "11 лет", label: "дарим праздники в Израиле", color: "#ff9f0a" },
   { value: "10 000+", label: "праздников уже провели", color: "#0a84ff" },
-  { value: "783", label: "отзыва родителей · 5,0 ★", color: "#ff375f" },
+  { value: googleReviews.ru.count, label: googleReviews.ru.label, color: "#ff375f" },
   { value: "100M", label: "просмотров наших шоу", color: "#5e5ce6" },
 ];
 
