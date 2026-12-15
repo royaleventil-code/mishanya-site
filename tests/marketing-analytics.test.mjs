@@ -118,7 +118,7 @@ test("invitation, administration and unknown documents do not mount advertising 
     const layout = readFileSync(new URL("../app/" + route, import.meta.url), "utf8");
     assert.match(layout, /marketing=\{false\}/);
   }
-  assert.match(rootDocumentSource, /!marketing && <meta name="referrer" content="no-referrer"/);
+  assert.ok(rootDocumentSource.includes('name="referrer" content={marketing ? "strict-origin" : "no-referrer"}'));
   assert.match(rootDocumentSource, /marketing && <noscript>/);
   assert.match(rootDocumentSource, /marketing && <>[\s\S]*<MarketingPixels \/>/);
   assert.doesNotMatch(eventsSource, /Lead|event_label|destination|searchParams/);
