@@ -1,5 +1,7 @@
 "use client";
 
+import { recordServiceAction } from "./service-metric";
+
 import {
   CalendarPlus,
   Check,
@@ -182,7 +184,7 @@ export function GuestInvitePage() {
 
   useLayoutEffect(() => {
     if (!saved) return;
-    const success = successRef.current;
+    const success = successRef.current; // The catalog offer is part of this confirmation.
     if (!success) return;
     success.focus({ preventScroll: true });
     success.scrollIntoView({ block: "start", behavior: "auto" });
@@ -209,6 +211,7 @@ export function GuestInvitePage() {
     try {
       await submitRsvpResponse(payload, turnstileToken);
       setSaved(true);
+      recordServiceAction(event.locale === "he" ? "catalog_shown_he" : "catalog_shown_ru");
       setTurnstileReset((value) => value + 1);
     } catch {
       setError(true);
@@ -260,7 +263,12 @@ export function GuestInvitePage() {
             <div className="mt-7 rounded-[1.6rem] bg-zinc-950 p-6 text-white shadow-[0_16px_40px_rgba(0,0,0,0.18)]">
               <Sparkles className="mx-auto h-6 w-6 text-amber-300" />
               <p className="mt-3 text-lg font-bold tracking-[-0.015em]">{copy.brand}</p>
-              <a href={`/${event.locale}/all?utm_source=rsvp_invite&utm_medium=referral&utm_campaign=guest_response`} className="rsvp-pressable mt-4 inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-zinc-950">
+              <a
+                href={`/${event.locale}/all?utm_source=rsvp_invite&utm_medium=referral&utm_campaign=guest_response`}
+                onClick={(click) => {
+                  if (click.isTrusted) recordServiceAction(event.locale === "he" ? "catalog_open_he" : "catalog_open_ru");
+                }}
+                className="rsvp-pressable mt-4 inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-zinc-950">
                 {copy.brandAction}<ChevronRight className="h-4 w-4 rtl:rotate-180" />
               </a>
             </div>
@@ -311,7 +319,7 @@ export function GuestInvitePage() {
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
         <a href={googleCalendarUrl(event)} target="_blank" rel="noreferrer" className="rsvp-pressable rsvp-material-strong inline-flex min-h-12 items-center justify-center gap-2 rounded-[1.15rem] px-4 text-sm font-semibold text-zinc-800 hover:bg-white"><CalendarPlus className="h-4 w-4 text-[#007aff]" />{copy.calendar}</a>
         <a href={wazeHref} target="_blank" rel="noreferrer" className="rsvp-pressable rsvp-material-strong inline-flex min-h-12 items-center justify-center gap-2 rounded-[1.15rem] px-4 text-sm font-semibold text-zinc-800 hover:bg-white"><MapPin className="h-4 w-4 text-[#007aff]" />{copy.route}</a>
-        {contactHref ? <a href={contactHref} target="_blank" rel="noreferrer" className="rsvp-pressable inline-flex min-h-12 items-center justify-center gap-2 rounded-[1.15rem] bg-[var(--color-whatsapp)] px-4 text-sm font-semibold text-white shadow-[0_9px_24px_rgba(37,211,102,0.2)]"><MessageCircle className="h-4 w-4" />{copy.contact}</a> : null}
+        {contactHref ? <a href={contactHref} onClick={(event) => { if (event.isTrusted) recordServiceAction("organizer_contact"); }} target="_blank" rel="noreferrer" className="rsvp-pressable inline-flex min-h-12 items-center justify-center gap-2 rounded-[1.15rem] bg-[var(--color-whatsapp)] px-4 text-sm font-semibold text-white shadow-[0_9px_24px_rgba(37,211,102,0.2)]"><MessageCircle className="h-4 w-4" />{copy.contact}</a> : null}
       </div>
     </RsvpShell>
   );

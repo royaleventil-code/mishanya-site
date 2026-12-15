@@ -17,21 +17,20 @@ import {
   SITE_URL,
   siteUrl,
 } from "@/lib/seo";
+import { WA_NUMBER } from "@/lib/whatsapp";
+import { marketingBootstrap } from "@/shared/marketing-analytics";
 import "./globals.css";
 import "./site-fonts.css";
 
 const GOOGLE_TAG_MANAGER_ID = "GTM-NBGL3X4H";
 const GOOGLE_TAG_MANAGER_BOOT_SCRIPT = `
-  (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+  if (window.mishanyaMarketing) (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
   new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
   j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
   })(window,document,'script','dataLayer','${GOOGLE_TAG_MANAGER_ID}');
 `;
-const GOOGLE_TAG_MANAGER_EVENT_BRIDGE_SCRIPT = `
-  window.dataLayer = window.dataLayer || [];
-  window.gtag = window.gtag || function gtag(){window.dataLayer.push(arguments);};
-`;
+const GOOGLE_TAG_MANAGER_EVENT_BRIDGE_SCRIPT = marketingBootstrap(WA_NUMBER);
 
 export function createRootMetadata(locale: Locale): Metadata {
   const dict = getDictionary(locale);
@@ -152,11 +151,13 @@ function rootJsonLd(locale: Locale) {
 export function RootDocument({
   children,
   locale,
+  marketing = true,
   showFloatingWhatsApp = true,
   showAccessibilityWidget = true,
 }: Readonly<{
   children: React.ReactNode;
   locale: Locale;
+  marketing?: boolean;
   showFloatingWhatsApp?: boolean;
   showAccessibilityWidget?: boolean;
 }>) {
@@ -171,26 +172,28 @@ export function RootDocument({
       suppressHydrationWarning
     >
       <head>
+        {!marketing && <meta name="referrer" content="no-referrer" />}
         <link rel="preload" as="font" type="font/woff2" crossOrigin="anonymous"
           href={locale === "he" ? "/fonts/noto-sans-hebrew-hebrew.woff2" : "/fonts/inter-cyrillic.woff2"} />
       </head>
       <body className="min-h-screen antialiased">
         <DocumentBootScripts>
-          <script dangerouslySetInnerHTML={{ __html: GOOGLE_TAG_MANAGER_BOOT_SCRIPT }} />
-          <script dangerouslySetInnerHTML={{ __html: GOOGLE_TAG_MANAGER_EVENT_BRIDGE_SCRIPT }} />
+          {marketing && <script dangerouslySetInnerHTML={{ __html: GOOGLE_TAG_MANAGER_EVENT_BRIDGE_SCRIPT }} />}
+          {marketing && <script dangerouslySetInnerHTML={{ __html: GOOGLE_TAG_MANAGER_BOOT_SCRIPT }} />}
           {/* Восстанавливает включённые режимы доступности до первой отрисовки */}
           <script dangerouslySetInnerHTML={{ __html: A11Y_BOOT_SCRIPT }} />
         </DocumentBootScripts>
         {/* Google Tag Manager (noscript) */}
-        <noscript>
+        {marketing && <noscript>
           <iframe
             src={`https://www.googletagmanager.com/ns.html?id=${GOOGLE_TAG_MANAGER_ID}`}
             height={0}
             width={0}
             style={{ display: "none", visibility: "hidden" }}
+            referrerPolicy="no-referrer"
             title="Google Tag Manager"
           />
-        </noscript>
+        </noscript>}
         {/* End Google Tag Manager (noscript) */}
         <script
           type="application/ld+json"
@@ -202,10 +205,12 @@ export function RootDocument({
         <a href="#main" className="skip-link">
           {dict.a11y.skipToContent}
         </a>
-        <MarketingPixels />
-        <Suspense fallback={null}>
-          <MarketingEvents />
-        </Suspense>
+        {marketing && <>
+          <MarketingPixels />
+          <Suspense fallback={null}>
+            <MarketingEvents />
+          </Suspense>
+        </>}
         <A11yProvider>{children}</A11yProvider>
         {showFloatingWhatsApp ? <FloatingWhatsApp locale={locale} /> : null}
         {showAccessibilityWidget ? <AccessibilityWidget locale={locale} /> : null}

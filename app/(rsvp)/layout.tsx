@@ -21,7 +21,7 @@ export const viewport = rootViewport;
 
 export default function RsvpRootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <RootDocument locale="ru" showFloatingWhatsApp={false} showAccessibilityWidget={false}>
+    <RootDocument locale="ru" marketing={false} showFloatingWhatsApp={false} showAccessibilityWidget={false}>
       {children}
     </RootDocument>
   );

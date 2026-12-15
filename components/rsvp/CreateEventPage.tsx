@@ -1,5 +1,7 @@
 "use client";
 
+import { recordServiceAction } from "./service-metric";
+
 import {
   ArrowRight,
   CalendarDays,
@@ -327,6 +329,7 @@ export function CreateEventPage() {
           </div>
           <a
             href={`https://wa.me/?text=${encodeURIComponent(whatsappText)}`}
+            onClick={(event) => { if (event.isTrusted) recordServiceAction("invitation_save"); }}
             target="_blank"
             rel="noreferrer"
             className="mt-3 inline-flex min-h-13 w-full items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 text-sm font-black text-emerald-800 transition-colors duration-150 hover:bg-emerald-100"

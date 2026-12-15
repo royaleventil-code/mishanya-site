@@ -14,5 +14,5 @@ export const metadata: Metadata = {
 export const viewport = rootViewport;
 
 export default function AdminRootLayout({ children }: { children: React.ReactNode }) {
-  return <RootDocument locale="ru">{children}</RootDocument>;
+  return <RootDocument locale="ru" marketing={false}>{children}</RootDocument>;
 }

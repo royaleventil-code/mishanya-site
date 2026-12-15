@@ -1,5 +1,7 @@
 "use client";
 
+import { recordServiceAction } from "./service-metric";
+
 import {
   Check,
   Copy,
@@ -255,7 +257,7 @@ function ShareLanguageCard({
           className="rsvp-field min-h-56 min-w-0 w-full flex-1 resize-y rounded-[1.15rem] px-4 py-3 text-sm font-medium leading-6 outline-none"
         />
       </label>
-      <a href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} target="_blank" rel="noreferrer" className="rsvp-pressable mt-4 inline-flex min-h-12 min-w-0 w-full items-center justify-center gap-2 rounded-[1rem] bg-[var(--color-whatsapp)] px-4 py-2 text-center text-sm font-semibold leading-5 whitespace-normal text-white shadow-[0_9px_24px_rgba(37,211,102,0.2)]"><MessageCircle className="h-4 w-4 shrink-0" />{shareLabel}</a>
+      <a href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} onClick={(event) => { if (event.isTrusted) recordServiceAction("invitation_share"); }} target="_blank" rel="noreferrer" className="rsvp-pressable mt-4 inline-flex min-h-12 min-w-0 w-full items-center justify-center gap-2 rounded-[1rem] bg-[var(--color-whatsapp)] px-4 py-2 text-center text-sm font-semibold leading-5 whitespace-normal text-white shadow-[0_9px_24px_rgba(37,211,102,0.2)]"><MessageCircle className="h-4 w-4 shrink-0" />{shareLabel}</a>
     </div>
   );
 }

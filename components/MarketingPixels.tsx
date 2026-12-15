@@ -14,6 +14,8 @@ export function MarketingPixels({ pageView = true }: { pageView?: boolean } = {}
             strategy="afterInteractive"
             dangerouslySetInnerHTML={{
               __html: `
+                (function () {
+                ${pageView ? "if (!window.mishanyaMarketing) return;" : ""}
                 !function(f,b,e,v,n,t,s)
                 {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
                 n.callMethod.apply(n,arguments):n.queue.push(arguments)};
@@ -22,15 +24,17 @@ export function MarketingPixels({ pageView = true }: { pageView?: boolean } = {}
                 t.src=v;s=b.getElementsByTagName(e)[0];
                 s.parentNode.insertBefore(t,s)}(window, document,'script',
                 'https://connect.facebook.net/en_US/fbevents.js');
-                ${pageView ? "" : `fbq('set', 'autoConfig', false, ${serializedMetaPixelId});`}
+                fbq('set', 'autoConfig', false, ${serializedMetaPixelId});
                 fbq('init', ${serializedMetaPixelId});
                 ${pageView ? "fbq('track', 'PageView');" : ""}
+                })();
               `,
             }}
           />
           {pageView && <noscript>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
+              referrerPolicy="no-referrer"
               height="1"
               width="1"
               style={{ display: "none" }}
