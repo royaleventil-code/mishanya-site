@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Gift, Heart, Snowflake, Star } from "lucide-react";
-import { NEW_YEAR_HERO_PHOTO, NEW_YEAR_PROGRAMS, NEW_YEAR_VIDEO_GREETING_ID, newYearPath } from "@/data/new-year";
+import { NEW_YEAR_HERO_PHOTO, NEW_YEAR_PROGRAMS, NEW_YEAR_VIDEO_GREETING_ID, newYearPath, newYearWhatsAppLabel } from "@/data/new-year";
 import { siteUrl } from "@/lib/seo";
 import { whatsappLink } from "@/lib/whatsapp";
 import type { Locale } from "@/lib/i18n";
@@ -75,7 +75,7 @@ export function NewYearHome({ locale }: { locale: Locale }) {
       <section className={s.help}>
         <h2>{he ? "נבחר ביחד?" : "Выберем вместе?"}</h2>
         <p>{he ? "ספרו לנו על החגיגה. נעזור לבחור תוכנית ונדבר על התאריך והעיר בוואטסאפ." : "Расскажите о своём празднике. Поможем с программой, а дату, время и город обсудим в переписке."}</p>
-        <a className={s.whatsapp} href={whatsappLink(he ? "שלום! אשמח לעזרה בבחירת תוכנית לשנה החדשה." : "Здравствуйте! Помогите выбрать новогоднюю программу.")} target="_blank" rel="noopener noreferrer">{he ? "פשוט לכתוב בוואטסאפ" : "Просто написать в WhatsApp"}<ArrowRight size={20} className={s.directional} aria-hidden /></a>
+        <a className={s.whatsapp} href={whatsappLink(he ? "שלום! אשמח לעזרה בבחירת תוכנית לשנה החדשה." : "Здравствуйте! Помогите выбрать новогоднюю программу.")} target="_blank" rel="noopener noreferrer">{newYearWhatsAppLabel[locale]}<ArrowRight size={20} className={s.directional} aria-hidden /></a>
       </section>
     </div>
   </NewYearShell>;

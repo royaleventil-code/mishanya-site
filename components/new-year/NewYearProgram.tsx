@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Camera, Check, Gift, Languages, MessageCircle, Snowflake, Users } from "lucide-react";
-import { newYearMessage, newYearPath, type NewYearProgram as Program } from "@/data/new-year";
+import { newYearMessage, newYearPath, newYearWhatsAppLabel, type NewYearProgram as Program } from "@/data/new-year";
 import type { Locale } from "@/lib/i18n";
 import { whatsappLink } from "@/lib/whatsapp";
 import { NewYearReview, PastCelebrations, WinterPhoto } from "./NewYearMedia";
@@ -54,7 +54,7 @@ export function NewYearProgram({ locale, program }: { locale: Locale; program: P
           <ul>{[...program.includes, ...extended.map((item) => item.description ?? item)].map((item) => <li key={item.ru}><Check size={16} aria-hidden /><span>{item[locale]}</span></li>)}</ul>
           {program.extended && option.minutes !== 90 && <p className={s.extendedNote}>{he ? "בתוכנית של 90 דקות: " : "В программе на 90 минут: "}{program.extended.map((item) => item[locale].toLocaleLowerCase()).join(he ? " ו" : " и ") }.</p>}
         </section>}
-        <div className={s.desktopCta}><a className={s.whatsapp} href={href} target="_blank" rel="noopener noreferrer"><MessageCircle size={25} aria-hidden />{he ? "פשוט לכתוב בוואטסאפ" : "Просто написать в WhatsApp"}<ArrowRight size={19} className={s.directional} aria-hidden /></a><p className={s.ctaNote}>{he ? "נדבר על התאריך, השעה והעיר בהודעה" : "Дату, время и город обсудим в переписке"}</p></div>
+        <div className={s.desktopCta}><a className={s.whatsapp} href={href} target="_blank" rel="noopener noreferrer"><MessageCircle size={25} aria-hidden />{newYearWhatsAppLabel[locale]}<ArrowRight size={19} className={s.directional} aria-hidden /></a><p className={s.ctaNote}>{he ? "נדבר על התאריך, השעה והעיר בהודעה" : "Дату, время и город обсудим в переписке"}</p></div>
         {photoGalleries.map(({ id, photos, title }) => photos && <section key={id} id={id} className={s.programGallery} aria-labelledby={`${id}-title`}>
           <h2 id={`${id}-title`}><Camera size={23} aria-hidden />{title}</h2>
           <div className={s.programGalleryGrid}>{photos.map(({ photo, caption, wide }, i) => <figure key={photo} className={wide ? s.wideGalleryPhoto : undefined}>
@@ -74,7 +74,7 @@ export function NewYearProgram({ locale, program }: { locale: Locale; program: P
       </div>
     </div>
     <aside className={s.mobileCta} aria-label={he ? "יצירת קשר לגבי התוכנית" : "Написать о программе"}>
-      <a className={s.whatsapp} href={href} target="_blank" rel="noopener noreferrer"><MessageCircle size={24} aria-hidden /><span>{he ? "פשוט לכתוב בוואטסאפ" : "Просто написать в WhatsApp"}</span><ArrowRight size={20} className={s.directional} aria-hidden /></a>
+      <a className={s.whatsapp} href={href} target="_blank" rel="noopener noreferrer"><MessageCircle size={24} aria-hidden /><span>{newYearWhatsAppLabel[locale]}</span><ArrowRight size={20} className={s.directional} aria-hidden /></a>
       <p>{he ? "התוכנית שבחרתם כבר תהיה בהודעה" : "Выбранная программа уже будет в сообщении"}</p>
     </aside>
   </article>;

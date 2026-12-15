@@ -50,6 +50,10 @@
 .placeholder, .note { color: var(--muted); }
 .placeholder { font-size: .9rem; }
 .card .note { margin: 12px 0; }
+/* Show recovery options even if the form scripts never load. */
+.slowLoad { animation: waitForForm 0s 4s backwards; }
+@keyframes waitForForm { from { visibility: hidden; height: 0; overflow: hidden; } }
+.card .helpLink { display: inline-flex; align-items: center; min-height: 44px; color: #106738; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .photos { margin-top: 18px; gap: 14px; }
 .photos :global(.dm-photo-slot) { min-width: 0; margin: 0; padding: 15px; border-color: #cbdfee; background: #f7fbff; }
 .photos :global(.dm-slot-heading) {

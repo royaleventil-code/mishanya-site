@@ -1,11 +1,12 @@
 import { counts, newChild, newDraft, normalizeSelectedCity, readSecondVideoReference, type Child, type Draft } from "@/shared/ded-moroz";
+import { newOrderKey } from "./orderKey";
 
 export const draftKey = "mishanya-ded-moroz-v1";
 export type Photo = { blob: Blob; width: number; height: number };
 export type Photos = Record<string, Photo>;
 export type Saved = { data: Draft; step: number; key: string; legacy: boolean; repeatKey?: string };
 export function loadText(): Saved {
-  const fresh = { data: newDraft(), step: 0, key: crypto.randomUUID(), legacy: false };
+  const fresh = { data: newDraft(), step: 0, key: newOrderKey(), legacy: false };
   try {
     const saved = JSON.parse(localStorage.getItem(draftKey) || "null");
     if (!saved || !Array.isArray(saved.data?.children) || saved.savedAt < Date.now() - 60 * 86400000) return fresh;

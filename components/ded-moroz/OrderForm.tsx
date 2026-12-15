@@ -6,8 +6,10 @@ import { childLabel, counts, newChild, newDraft, orderCodePattern, orderRequestK
 import { trackVideoGreetingSubmission } from "@/shared/ded-moroz-conversion";
 import { secondVideoPrice, videoGreetingPrice } from "@/shared/ded-moroz-pricing.js";
 import { RsvpTurnstile } from "@/components/rsvp/RsvpTurnstile";
+import { whatsappLink } from "@/lib/whatsapp";
 import { appendGreetingAttribution } from "./GreetingAttribution";
 import { draftKey, loadText, persistPhoto, storedPhotos, type Photo, type Photos } from "./draft";
+import { newOrderKey } from "./orderKey";
 import { apiIssue, isLocalPreview, PhotoSlot } from "./Photos";
 import { ChildrenFields, FamilyFields, TextField } from "./QuizFields";
 import s from "./quiz.module.css";
@@ -48,7 +50,7 @@ export function OrderForm({ staff }: FormProps) {
     let active = true;
     async function restore() {
       setPreview(isLocalPreview());
-      if (isStaff) { setKey(crypto.randomUUID()); return; }
+      if (isStaff) { setKey(newOrderKey()); return; }
       const saved = loadText();
       let restored: Photos = {};
       if (saved.legacy) setStorageNote("Сохранили текст вашей анкеты. Выберите число детей, проверьте ударения и добавьте фотографии.");
@@ -71,7 +73,10 @@ export function OrderForm({ staff }: FormProps) {
         window.history.replaceState({ ...window.history.state, greetingKey: saved.key, greetingStep: next }, "", "#" + anchors[next]);
       } catch { /* The form also works without browser storage. */ }
     }
-    void restore(); return () => { active = false; };
+    void restore().catch(() => {
+      if (active) setIssue("Не удалось загрузить анкету.");
+    });
+    return () => { active = false; };
   }, [isStaff]);
   useEffect(() => {
     if (!isStaff && key && !receipt) {
@@ -169,7 +174,7 @@ export function OrderForm({ staff }: FormProps) {
   }
   function restart(offerKey: string) {
     try { sessionStorage.removeItem(receiptKey); } catch { /* In-memory mode. */ }
-    const fresh = crypto.randomUUID();
+    const fresh = newOrderKey();
     setKey(fresh); setDraft(newDraft()); setPhotos({}); setStep(0); setReceipt(null); setIssue(""); setErrors({}); setStorageNote(""); setToken(""); setVerification(v => v + 1);
     setRepeatKey(offerKey); setRepeatUnavailable(false);
     if (!isStaff) window.history.replaceState({ ...window.history.state, greetingKey: fresh, greetingStep: 0 }, "", "#" + anchors[0]);
@@ -196,9 +201,15 @@ export function OrderForm({ staff }: FormProps) {
       <div className={s.counts} role="group" aria-label="Количество детей" id="count">{counts.map(n =>
         <button type="button" disabled={!key} key={n} aria-label={n + (n === 1 ? " ребёнок" : " ребёнка")} aria-pressed={draft.children_count === n} onClick={() => changeCount(n)}><strong>{n}</strong><span>{n === 1 ? "ребёнок" : "ребёнка"}</span></button>
       )}</div>
-      <p className={s.note}>{draft.children.length > counts.length
+      {!key ? <div className={s.note} role="status">
+        {issue || "Загружаем анкету…"}
+        <div className={issue ? undefined : s.slowLoad}>
+          <p>Если кнопки не работают, откройте ссылку в Safari или Chrome.</p>
+          {!isStaff && <a className={s.helpLink} href={whatsappLink("Здравствуйте! Не получается открыть анкету для видеопоздравления.")}>Написать в WhatsApp</a>}
+        </div>
+      </div> : <p className={s.note}>{draft.children.length > counts.length
         ? "Выберите количество заново. В одном ролике можно поздравить до четырёх детей."
-        : "До четырёх детей в одном видеопоздравлении."}</p>
+        : "До четырёх детей в одном видеопоздравлении."}</p>}
       {staff && <button type="button" className={s.back} onClick={staff.onCancel}>Отменить</button>}
     </> : <form onSubmit={submit} noValidate>
       {step === 1 && <ChildrenFields childrenData={draft.children} errors={errors} edit={changeChild} />}

@@ -1,6 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { NEW_YEAR_PROGRAMS, newYearMessage, newYearPath, newYearProgram } from "../data/new-year.ts";
+import { newOrderKey } from "../components/ded-moroz/orderKey.ts";
+import { orderRequestKeyPattern } from "../shared/ded-moroz.ts";
+
+test("the video form creates a valid unique order key even without randomUUID", () => {
+  const webview = { getRandomValues: crypto.getRandomValues.bind(crypto) };
+  const keys = [newOrderKey(), newOrderKey(webview), newOrderKey(webview)];
+  for (const key of keys) assert.match(key, orderRequestKeyPattern);
+  assert.equal(new Set(keys).size, keys.length);
+});
 
 test("the catalog lists the fixed video price and all approved in-person offers", () => {
   assert.deepEqual(NEW_YEAR_PROGRAMS.map(p => [p.id, p.options.map(o => [o.minutes ?? null, o.price])]), [
