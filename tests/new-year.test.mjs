@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { NEW_YEAR_PROGRAMS, newYearMessage, newYearPath, newYearProgram } from "../data/new-year.ts";
+import { fileURLToPath } from "node:url";
+import sharp from "sharp";
+import { NEW_YEAR_PHOTO_SIZE, NEW_YEAR_PROGRAMS, newYearMessage, newYearPath, newYearProgram } from "../data/new-year.ts";
 import { newOrderKey } from "../components/ded-moroz/orderKey.ts";
 import { orderRequestKeyPattern } from "../shared/ded-moroz.ts";
 
@@ -55,6 +57,25 @@ test("the video greeting inquiry asks what to send for personalization", () => {
   assert.match(question, /Хочу узнать подробнее/);
   assert.match(question, /Какие фотографии и данные нужно прислать/);
   assert.match(newYearMessage(greeting, greeting.options[0], "he"), /אילו תמונות ופרטים צריך לשלוח/);
+});
+
+test("the video greeting preview states the price, duration and spoken language in both locales", () => {
+  const { description, options } = newYearProgram("video-greeting");
+  for (const text of Object.values(description)) assert.ok(text.includes(`${options[0].price} ₪`));
+  assert.match(description.ru, /на русском.*1–4 детей.*6 минут/);
+  assert.match(description.he, /ברוסית.*6 דקות.*ארבעה ילדים/);
+});
+
+test("video story frames have both WebP sizes with accurate responsive dimensions", async () => {
+  for (const scene of ["flight", "book", "wish", "tree", "gift"]) {
+    const name = `video-story-${scene}`;
+    for (const suffix of [400, 1000]) {
+      const file = new URL(`../public/new-year/${name}-${suffix}.webp`, import.meta.url);
+      const { format, width, height } = await sharp(fileURLToPath(file)).metadata();
+      assert.equal(format, "webp");
+      assert.deepEqual([width, height], suffix === 400 ? [400, 225] : NEW_YEAR_PHOTO_SIZE[name]);
+    }
+  }
 });
 
 test("circus preserves the from-price; night does not promise an unknown duration or cast", () => {

@@ -187,76 +187,49 @@
 .mobileClosing { margin: 26px 0 8px; font-size: 13px; color: var(--winter-muted); text-align: center; }
 .mobileClosing a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 8px; color: var(--winter-blue); font-weight: 700; }
 .mobileCta { display: none; }
-.greetingPage {
-  background-image: linear-gradient(180deg, #f5faff40, #f5faffd9 66%, #f5faff), url('/new-year/winter-1000.webp');
-  background-size: 100% 560px;
+.page.greetingPage {
+  background-image: linear-gradient(180deg, transparent, #f5faff70 24%, #f5faffeb 66%, #f5faff 94%), url('/new-year/winter-1000.webp');
+  background-size: 100% 720px;
   background-position: center top;
 }
-.greetingHero, .greetingOrder {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(24px, 4vw, 48px);
-  align-items: center;
+.greetingPage .header { max-width: 1136px; height: 92px; }
+.greetingPage .brand img { width: 81px; height: 81px; }
+.greetingNav { display: flex; align-items: center; gap: clamp(16px, 2.1vw, 30px); font-weight: 680; }
+.greetingNav a { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; }
+.greetingNav a:first-child, .greetingNav a:hover { color: var(--winter-blue); }
+@media (max-width: 839px) {
+  .greetingPage .header { height: 68px; max-width: 610px; padding-inline: 14px; }
+  .greetingPage .brand img { width: 62px; height: 62px; }
+  .greetingNav a { display: none; }
+  .greetingNav a:first-child { display: flex; font-size: .82rem; }
+  .greetingPage .headerTools { gap: 2px; }
+  .greetingPage { padding-bottom: calc(95px + env(safe-area-inset-bottom)); }
+  .greetingPage .footer { padding-bottom: 30px; }
+  .greetingPage :is(a, input, summary) { scroll-margin-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  /* Put the accessibility trigger in the reserved end of the action bar so it never covers text. */
+  :global(body):has(.greetingPage) > aside > button[aria-haspopup="dialog"] {
+    width: 44px;
+    height: 44px;
+    inset-inline-start: 9px;
+    bottom: 14px;
+    box-shadow: none;
+  }
 }
-.greetingCopy { text-align: center; }
-.greetingCopy .eyebrow { display: flex; justify-content: center; }
-.greetingCopy h1 {
-  margin: 10px 0 13px;
-  font-size: clamp(27px, 3.7vw, 46px);
-  letter-spacing: -.03em;
-  overflow-wrap: anywhere;
+@media (max-width: 355px) {
+  .greetingPage .header { padding-inline: 7px; }
+  .greetingPage .brand img { width: 48px; }
+  .greetingNav svg { display: none; }
+  .greetingNav a:first-child { font-size: .76rem; }
 }
-.greetingCopy .greetingDescription { max-width: 44ch; margin: 0 auto; color: var(--winter-muted); font-size: clamp(16px, 1.4vw, 18px); }
-.greetingCopy .greetingPrice { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 12px; margin: 21px auto 0; padding-top: 17px; border-top: 1px solid #c8dbed; max-width: 33ch; }
-.greetingPrice strong { font-size: clamp(30px, 4vw, 40px); line-height: 1.15; color: var(--winter-blue); }
-.greetingPrice span { color: var(--winter-muted); font-size: 14px; }
-.greetingCopy .greetingTurnaround { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin: 12px auto 0; padding: 7px 14px; border-radius: 12px; background: #e5f2ff; border: 1px solid #accfea; color: #144d83; font-size: 15px; line-height: 1.4; font-weight: 750; }
-.greetingTurnaround svg { flex-shrink: 0; color: var(--winter-blue); }
-.greetingCopy .desktopCta { max-width: 335px; margin-inline: auto; }
-.greetingPhoto { margin: 0; min-width: 0; }
-.greetingPhoto > img, .greetingVideo {
-  display: block;
-  width: 100%;
-  height: auto;
-  border: 5px solid #fff;
-  border-radius: 24px;
-  background: var(--winter-soft);
-  box-shadow: 0 10px 30px #1d52841a;
+@media (max-height: 700px) and (max-width: 450px) {
+  .greetingPage .header { height: 52px; }
+  .greetingPage .brand img { width: 50px; height: 50px; }
 }
-.greetingVideo { overflow: hidden; }
-.greetingVideo button:focus-visible { outline-offset: -4px; }
-.greetingPhoto figcaption { margin-top: 7px; color: var(--winter-muted); font-size: 12px; text-align: center; }
-.greetingPhoto figcaption a { text-decoration: underline; text-underline-offset: 2px; }
-.greetingOrder { margin-top: clamp(32px, 5vw, 62px); }
-.greetingSteps { display: grid; gap: 12px; margin: 16px 0 0; padding: 0; list-style: none; }
-.greetingSteps li {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 14px 16px;
-  border: 1px solid #d6e6f4;
-  border-radius: 16px;
-  background: #ffffffd9;
-}
-.greetingSteps li > span {
-  display: grid;
-  place-items: center;
-  flex: 0 0 31px;
-  height: 31px;
-  border-radius: 50%;
-  background: var(--winter-soft);
-  color: var(--winter-blue);
-  font-weight: 800;
-}
-.greetingSteps h3 { font-size: 16px; }
-.greetingSteps p { color: var(--winter-muted); font-size: 14px; margin-top: 4px; }
 .page:dir(rtl) .directional { transform: rotate(180deg); }
 
 @media (min-width: 701px) {
   .featuredProgram .cardCopy { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 20px; padding-inline: 24px; }
   .featuredProgram .cardDetails { grid-column: 2; grid-row: 1 / span 3; align-self: center; margin-top: 0; }
-  .greetingOrder > .greetingPhoto { grid-column: 1; grid-row: 1; }
-  .greetingOrder > div { grid-column: 2; }
 }
 @media (hover: hover) {
   .programCard:hover { transform: translateY(-3px); box-shadow: 0 12px 26px #24588512; }
@@ -357,11 +330,6 @@
   .detailPage { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
   :global(body):has(.detailPage) { --a11y-offset: 100px; }
   .detailPage .footer { padding-bottom: 40px; }
-  .greetingPage { background-size: 100% 420px; }
-  .greetingHero, .greetingOrder { grid-template-columns: minmax(0, 1fr); gap: 18px; }
-  .greetingDescription { font-size: 15px; }
-  .greetingPhoto > img, .greetingVideo { border-width: 4px; border-radius: 19px; }
-  .greetingOrder h2 { text-align: center; }
 }
 @media (max-width: 355px), (min-width: 701px) and (max-width: 740px) {
   .whatsapp .directional { display: none; }

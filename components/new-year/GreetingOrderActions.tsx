@@ -1,16 +1,15 @@
-import { ClipboardList, MessageCircle } from "lucide-react";
+import { ArrowRight, MessageCircle } from "lucide-react";
 import { greetingQuizPath, newYearWhatsAppLabel } from "@/data/new-year";
+import type { Locale } from "@/lib/i18n";
 import s from "./greeting-order.module.css";
 
-export function GreetingOrderActions({ inquiryHref, price }: { inquiryHref: string; price: number }) {
+export function GreetingOrderActions({ locale, inquiryHref }: { locale: Locale; inquiryHref: string }) {
+  const he = locale === "he";
   return <div className={s.dock}>
-    <div className={s.actions}>
-      <a href={inquiryHref} className={s.inquiry} target="_blank" rel="noopener noreferrer">
-        <MessageCircle size={19} aria-hidden /><span>{newYearWhatsAppLabel.ru}</span>
-      </a>
-      {/* The form has its own root layout. Navigate directly without a router request first. */}
-      <a href={greetingQuizPath} className={s.order}><ClipboardList size={19} aria-hidden />Заказать</a>
-    </div>
-    <p className={s.mobilePrice}>Именное видеопоздравление · <bdi>{price} ₪</bdi></p>
+    <a href={inquiryHref} className={s.inquiry} target="_blank" rel="noopener noreferrer">
+      <MessageCircle size={20} aria-hidden /><span>{he ? "להזמנה בוואטסאפ" : newYearWhatsAppLabel.ru}</span>
+    </a>
+    {/* The Russian form has its own root layout. Follow the link without client routing. */}
+    {!he && <a href={greetingQuizPath} className={s.order}>Заказать<ArrowRight size={18} aria-hidden /></a>}
   </div>;
 }

@@ -32,7 +32,7 @@ const giftGiving = copy("Вручение ваших подарков Дедом
 
 export const NEW_YEAR_VIDEO_GREETING_ID = "video-greeting";
 export const newYearWhatsAppLabel = copy("Узнать подробности в WhatsApp", "לפרטים בוואטסאפ");
-export const greetingTurnaround = copy("Срок выполнения — 1–5 рабочих дней", "הכנת הסרטון אורכת \u20661–5\u2069 ימי עסקים");
+export const greetingTurnaround = copy("1–5 рабочих дней", "\u20661–5\u2069 ימי עסקים");
 
 // Source: presentation 2026, superseded by Sergey's direct corrections.
 // On 2026-10-18 Sergey confirmed Arthur's solo offers: 20 min / 800 ₪ and 30 min / 1000 ₪.
@@ -44,8 +44,8 @@ export const NEW_YEAR_PROGRAMS: NewYearProgram[] = [
     shortName: copy("Видеопоздравление от Деда Мороза", "ברכת וידאו מדד מורוז"),
     teaser: copy("Именное видео с фотографиями ребёнка", "סרטון אישי עם השם והתמונות של הילד או הילדה"),
     description: copy(
-      "Дед Мороз назовёт ребёнка по имени, а его фотографии появятся в новогодней истории. Включите готовый ролик под ёлкой и сохраните его на память.",
-      "דד מורוז יפנה לילד או לילדה בשם הפרטי, והתמונות ישתלבו בסיפור חגיגי לשנה החדשה. את הסרטון המוכן תוכלו להקרין ליד עץ החג ולשמור למזכרת.",
+      `Именная видеосказка на русском для 1–4 детей. Дед Мороз назовёт ваш город и имена детей, в книге появятся ваши фото. Около 6 минут, ${videoGreetingPrice} ₪ за ролик.`,
+      `סיפור אישי לנובי גוד ברוסית, באורך כ־6 דקות. דד מורוז יזכיר את העיר שלכם ואת שמות הילדים ויציג תמונות משפחתיות בספר הקסמים. עד ארבעה ילדים בסרטון אחד ב־${videoGreetingPrice} ₪.`,
     ),
     photo: "video-greeting-book",
     options: [{ price: videoGreetingPrice }],
@@ -238,6 +238,11 @@ export const NEW_YEAR_PHOTO_SIZE: Record<string, [number, number]> = {
   "new-year-night-family-circle": [600, 600],
   "video-greeting-seated": [1000, 667],
   "video-greeting-book": [1000, 563],
+  "video-story-flight": [800, 450],
+  "video-story-book": [800, 450],
+  "video-story-wish": [640, 360],
+  "video-story-tree": [800, 450],
+  "video-story-gift": [800, 450],
   "video-greeting-santa-2027": [1000, 667],
   "video-greeting-album": [1000, 667],
   "blue-home-gift-5519": [1000, 1333], "blue-home-welcome-wa0003": [1000, 750],

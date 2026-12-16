@@ -1,6 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
-import { Menu, Heart, Snowflake } from "lucide-react";
+import { ArrowLeft, Menu, Heart, Snowflake } from "lucide-react";
 import { NEW_YEAR_VIDEO_GREETING_ID, newYearPath } from "@/data/new-year";
 import type { Locale } from "@/lib/i18n";
 import s from "./new-year.module.css";
@@ -14,12 +14,20 @@ export function NewYearShell({ locale, programId, children }: { locale: Locale; 
       <Link href={`/${locale}`} className={s.brand} aria-label={he ? "מישניה בארץ הפלאות — ראשי" : "Мишаня в Стране Чудес — главная"}>
         <img src={he ? "/logo-he.png" : "/logo-ru.png"} width="104" height="104" alt={he ? "מישניה בארץ הפלאות" : "Мишаня в Стране Чудес"} />
       </Link>
-      <nav className={s.desktopNav} aria-label={he ? "ניווט" : "Навигация"}>
+      <nav className={isVideoGreeting ? s.greetingNav : s.desktopNav} aria-label={he ? "ניווט" : "Навигация"}>
         {/* Use the browser's fragment navigation so returning to the catalog keeps a single anchor. */}
-        <a href={`${home}#programs`}>{he ? "התוכניות" : "Программы"}</a>
         {isVideoGreeting
-          ? <a href="#how-to-order">{he ? "איך מזמינים" : "Как заказать"}</a>
-          : <><a href="#memories">{he ? "וידאו" : "Видео"}</a><a href="#reviews">{he ? "חוות דעת" : "Отзывы"}</a></>}
+          ? <>
+            <a href={`${home}#programs`}><ArrowLeft size={17} className={s.directional} aria-hidden />{he ? "כל התוכניות" : "Все программы"}</a>
+            <a href="#story">{he ? "על הסיפור" : "Сюжет"}</a>
+            <a href="#prepare">{he ? "מה להכין" : "Что подготовить"}</a>
+            <a href="#how-to-order">{he ? "איך מזמינים" : "Как заказать"}</a>
+          </>
+          : <>
+            <a href={`${home}#programs`}>{he ? "התוכניות" : "Программы"}</a>
+            <a href="#memories">{he ? "וידאו" : "Видео"}</a>
+            <a href="#reviews">{he ? "חוות דעת" : "Отзывы"}</a>
+          </>}
       </nav>
       <div className={s.headerTools}>
         <nav className={s.languages} aria-label={he ? "שפה" : "Язык"} dir="ltr">
