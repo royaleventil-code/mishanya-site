@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
-import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
+import { PROGRAMS } from "../data/programs.ts";
+import { filterPrograms, getAgePhotoCover, getProgramCover } from "../lib/filtering.ts";
 
 const programsSource = readFileSync(new URL("../data/programs.ts", import.meta.url), "utf8");
 const programCopySource = readFileSync(new URL("../lib/program-copy.ts", import.meta.url), "utf8");
@@ -31,20 +33,15 @@ function programBlock(id) {
 test("super-heroes remains the universal hero-choice program", () => {
   const block = programBlock("super-heroes");
 
-  assert.match(block, /title:\s*"All Heroes"/);
+  assert.match(block, /title:\s*"Макси"/);
+  assert.match(block, /tagline:\s*"Ведущий в костюме и ростовая кукла на выбор"/);
   assert.match(block, /segments:\s*\["boy", "girl", "all"\]/);
   assert.match(block, /\.\.\.MAIN_PROGRAM_HERO_SLOT_SETTINGS/);
   assert.match(block, /\{\s*label:\s*"Ростовая кукла на выбор",\s*kind:\s*"mascot"\s*\}/);
 });
 
-test("All Heroes keeps the same name in Hebrew and uses the new general cover", () => {
-  const block = programBlock("super-heroes");
-
-  assert.match(block, /cover:\s*"\/programs\/all-heroes\.webp"/);
-  assert.match(block, /\{\s*segment:\s*"all",\s*cover:\s*"\/programs\/all-heroes\.webp"\s*\}/);
-  assert.equal(existsSync(new URL("../public/programs/all-heroes.webp", import.meta.url)), true);
-
-  assert.match(programCopySource, /"super-heroes":\s*\{\s*title:\s*"All Heroes"/);
+test("the two-character package has a localized Hebrew name", () => {
+  assert.match(programCopySource, /"super-heroes":\s*\{\s*title:\s*"מקסי"/);
 });
 
 test("Marvel superheroes is a separate program with the new boy cover", () => {
@@ -111,62 +108,58 @@ test("K-pop limits the presenter choice to the three themed costumes", () => {
   assert.match(block, new RegExp(`priorityHeroIds:\\s*${kpopHeroIds.source}`));
 });
 
-test("core program covers match the new audience-specific artwork", () => {
-  const expectedCovers = {
-    start: [
-      "/programs/start-universal-2026.webp",
-      "/programs/start-toddlers-1-3-2026.webp",
-      "/programs/start-girls-4-6-2026.webp",
-    ],
-    standart: [
-      "/programs/standart-universal-2026.webp",
-      "/programs/standart-toddlers-1-3-2026.webp",
-      "/programs/standart-girls-4-6-2026.webp",
-      "/programs/standart-girls-7-10-2026.webp",
-      "/programs/standart-boys-4-6-2026.webp",
-      "/programs/standart-boys-7-10-2026.webp",
-    ],
-    "super-heroes": [
-      "/programs/all-heroes.webp",
-      "/programs/all-heroes-toddlers-0-3.webp",
-      "/programs/all-heroes-boys-4-7.webp",
-      "/programs/all-heroes-boys-7-10.webp",
-      "/programs/all-heroes-girls-4-7.webp",
-      "/programs/super-heroes-girls-7-10-2026.webp",
-    ],
+test("age pages use a different photograph for each visible program and audience", () => {
+  const primaryFiles = new Map();
+  const filters = { kidsCount: null, language: null, location: null };
+  const corePrograms = PROGRAMS.filter((program) => program.ageCoverSet);
+  const checkAssets = (cover, isQuest) => {
+    const suffixes = isQuest ? ["", "-352"] : ["", "-352", "-wide", "-wide-384"];
+    for (const suffix of suffixes) {
+      const file = new URL(`../public${cover.replace(/\.webp$/, suffix + ".webp")}`, import.meta.url);
+      assert.ok(existsSync(file), file.pathname);
+      if (!suffix) {
+        const digest = createHash("sha256").update(readFileSync(file)).digest("hex");
+        assert.ok(!primaryFiles.has(digest), `${cover} repeats ${primaryFiles.get(digest)}`);
+        primaryFiles.set(digest, cover);
+      }
+    }
   };
 
-  for (const [id, covers] of Object.entries(expectedCovers)) {
-    const block = programBlock(id);
-
-    for (const cover of covers) {
-      assert.match(block, new RegExp(cover.replaceAll("/", "\\/").replaceAll(".", "\\.")));
-      assert.equal(
-        existsSync(new URL(`../public${cover}`, import.meta.url)),
-        true,
-        `${cover} should exist in public assets`,
-      );
+  for (const gender of ["boy", "girl"]) {
+    for (let age = 1; age <= 10; age++) {
+      const audience = { gender, age };
+      const visible = filterPrograms(corePrograms, gender, filters, audience);
+      const directory = `/programs/covers/ages/${gender}-${age}/`;
+      for (const program of visible) {
+        const cover = getProgramCover(program, gender, audience);
+        assert.equal(cover, directory + program.ageCoverSet + ".webp");
+        checkAssets(cover, false);
+      }
+      const quest = getAgePhotoCover("quests", audience);
+      if (age >= 5) {
+        assert.equal(quest, directory + "quests.webp");
+        checkAssets(quest, true);
+      } else {
+        assert.equal(quest, undefined);
+      }
     }
   }
+  assert.equal(primaryFiles.size, 63);
+});
 
-  const startBlock = programBlock("start");
-  assert.match(startBlock, /\{\s*segment:\s*"all",\s*cover:\s*"\/programs\/start-universal-2026\.webp"\s*\}/);
-  assert.match(startBlock, /\{\s*minAge:\s*1,\s*maxAge:\s*3,\s*cover:\s*"\/programs\/start-toddlers-1-3-2026\.webp"\s*\}/);
-  assert.match(startBlock, /\{\s*gender:\s*"girl",\s*minAge:\s*4,\s*maxAge:\s*6,\s*cover:\s*"\/programs\/start-girls-4-6-2026\.webp"\s*\}/);
-
-  const standartBlock = programBlock("standart");
-  assert.match(standartBlock, /cover:\s*"\/programs\/standart-universal-2026\.webp"/);
-  assert.match(standartBlock, /\{\s*segment:\s*"all",\s*cover:\s*"\/programs\/standart-universal-2026\.webp"\s*\}/);
-  assert.match(standartBlock, /\{\s*minAge:\s*1,\s*maxAge:\s*3,\s*cover:\s*"\/programs\/standart-toddlers-1-3-2026\.webp"\s*\}/);
-  assert.match(standartBlock, /\{\s*gender:\s*"girl",\s*minAge:\s*4,\s*maxAge:\s*6,\s*cover:\s*"\/programs\/standart-girls-4-6-2026\.webp"\s*\}/);
-  assert.match(standartBlock, /\{\s*gender:\s*"girl",\s*minAge:\s*7,\s*maxAge:\s*10,\s*cover:\s*"\/programs\/standart-girls-7-10-2026\.webp"\s*\}/);
-  assert.match(standartBlock, /\{\s*gender:\s*"boy",\s*minAge:\s*4,\s*maxAge:\s*6,\s*cover:\s*"\/programs\/standart-boys-4-6-2026\.webp"\s*\}/);
-  assert.match(standartBlock, /\{\s*gender:\s*"boy",\s*minAge:\s*7,\s*maxAge:\s*10,\s*cover:\s*"\/programs\/standart-boys-7-10-2026\.webp"\s*\}/);
-
-  const superHeroesBlock = programBlock("super-heroes");
-  assert.match(superHeroesBlock, /\{\s*minAge:\s*1,\s*maxAge:\s*3,\s*cover:\s*"\/programs\/all-heroes-toddlers-0-3\.webp"\s*\}/);
-  assert.match(superHeroesBlock, /\{\s*gender:\s*"boy",\s*minAge:\s*4,\s*maxAge:\s*6,\s*cover:\s*"\/programs\/all-heroes-boys-4-7\.webp"\s*\}/);
-  assert.match(superHeroesBlock, /\{\s*gender:\s*"boy",\s*minAge:\s*7,\s*maxAge:\s*10,\s*cover:\s*"\/programs\/all-heroes-boys-7-10\.webp"\s*\}/);
-  assert.match(superHeroesBlock, /\{\s*gender:\s*"girl",\s*minAge:\s*4,\s*maxAge:\s*7,\s*cover:\s*"\/programs\/all-heroes-girls-4-7\.webp"\s*\}/);
-  assert.match(superHeroesBlock, /\{\s*gender:\s*"girl",\s*minAge:\s*8,\s*maxAge:\s*10,\s*cover:\s*"\/programs\/super-heroes-girls-7-10-2026\.webp"\s*\}/);
+test("the shared catalog and audiences without an age retain their program covers", () => {
+  for (const program of PROGRAMS.filter((item) => item.ageCoverSet)) {
+    assert.equal(getProgramCover(program, "all"), program.cover);
+    assert.equal(getProgramCover(program, "all", { gender: "boy", age: 11 }), program.cover);
+    assert.equal(getProgramCover(program, "girl", { gender: "girl" }), program.cover);
+    assert.equal(getProgramCover(program, "girl", { gender: "girl", age: 3.5 }), program.cover);
+    for (const suffix of ["", "-352", "-wide", "-wide-384"]) {
+      const filename = program.cover.replace(/\.webp$/, suffix + ".webp");
+      assert.ok(existsSync(new URL("../public" + filename, import.meta.url)), filename);
+    }
+  }
+  assert.equal(getAgePhotoCover("quests"), undefined);
+  for (const name of ["quests.webp", "quests-352.webp"]) {
+    assert.ok(existsSync(new URL("../public/programs/covers/" + name, import.meta.url)), name);
+  }
 });

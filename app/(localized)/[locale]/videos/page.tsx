@@ -57,7 +57,8 @@ function videosJsonLd(locale: Locale) {
     ...CARTOONS.map((cartoon) => ({
       "@context": "https://schema.org",
       "@type": "VideoObject",
-      name: cartoon.title,
+      name: locale === "he" ? cartoon.titleHe : cartoon.title,
+      ...(locale === "he" && { alternateName: cartoon.title }),
       description: cartoon.description[locale] || cartoon.description.ru,
       uploadDate: cartoon.uploadDate,
       thumbnailUrl: `https://i.ytimg.com/vi/${cartoon.videoId}/hqdefault.jpg`,
@@ -72,7 +73,6 @@ export default async function VideosPage({ params }: Props) {
   const { locale: localeParam } = await params;
   const locale: Locale = isLocale(localeParam) ? localeParam : "ru";
   const copy = VIDEOS_PAGE_COPY[locale];
-  // Иврит ещё не прошёл контент-пайплайн - страница есть только на русском
   if (!copy.h1) notFound();
 
   const dict = getDictionary(locale);
@@ -128,9 +128,12 @@ export default async function VideosPage({ params }: Props) {
               вся карточка = внешняя ссылка на youtube.com/watch, БЕЗ iframe */}
           <section className="mt-8">
             {copy.cartoonsTitle && (
-              <h2 className="mb-3 text-base font-semibold">
+              <h2 className="mb-2 text-base font-semibold">
                 <BidiText locale={locale}>{copy.cartoonsTitle}</BidiText>
               </h2>
+            )}
+            {locale === "he" && (
+              <p className="mb-4 text-sm text-[var(--color-ink-soft)]">הסרטונים ברוסית ונפתחים ביוטיוב.</p>
             )}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {CARTOONS.map((cartoon) => (
@@ -147,7 +150,7 @@ export default async function VideosPage({ params }: Props) {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={`https://i.ytimg.com/vi/${cartoon.videoId}/hqdefault.jpg`}
-                      alt={cartoon.title}
+                      alt=""
                       loading="lazy"
                       className="h-full w-full object-cover opacity-90 transition duration-300 group-hover:scale-[1.03] group-hover:opacity-100"
                     />
@@ -167,7 +170,7 @@ export default async function VideosPage({ params }: Props) {
                       {cartoon.duration}
                     </span>
                   </span>
-                  <span className="mt-2 block text-sm font-semibold leading-snug">{cartoon.title}</span>
+                  <span className="mt-2 block text-sm font-semibold leading-snug">{locale === "he" ? cartoon.titleHe : cartoon.title}</span>
                   <span className="mt-0.5 block text-xs text-[var(--color-muted)]">
                     <BidiText locale={locale}>{formatCartoonViews(cartoon.views, locale)}</BidiText>
                   </span>

@@ -56,6 +56,7 @@ export type Program = {
   gradientTo: string;
   ruOnly?: boolean;
   cover?: string;
+  ageCoverSet?: "start" | "standard" | "all-heroes";
   audienceCovers?: ProgramCoverRule[];
   showFor?: ProgramVisibilityRule[];
   hiddenFor?: ProgramVisibilityRule[];

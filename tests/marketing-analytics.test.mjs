@@ -101,6 +101,14 @@ test("service, unknown, synthetic and cancelled clicks never count as commercial
   assert.equal(gift.window.dataLayer.length, 0);
 });
 
+test("local album previews do not record marketing events", () => {
+  for (const hostname of ["localhost", "127.0.0.1", "[::1]"]) {
+    const { window } = simulate(`http://${hostname}:3003/ru/all?program=start`);
+    assert.equal(window.mishanyaMarketing, undefined);
+    assert.equal(window.dataLayer, undefined);
+  }
+});
+
 test("private URLs never initialize marketing, even on a public route", () => {
   for (const suffix of [
     "?text=private", "?phone=12345", "?event=private", "#token=private",

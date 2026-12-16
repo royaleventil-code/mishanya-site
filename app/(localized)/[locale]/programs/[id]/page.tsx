@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Check, Clock, Users } from "lucide-react";
+import { ArrowRight, Check, Clock, MapPin, Users, UsersRound } from "lucide-react";
 import { PROGRAMS } from "@/data/programs";
 import { BidiText } from "@/components/BidiText";
 import { SiteFooter } from "@/components/home/SiteFooter";
 import { ProgramCatalogCard } from "@/components/ProgramCatalogCard";
+import { ProgramCoverImage } from "@/components/ProgramCoverImage";
 import { ProgramDiscount } from "@/components/ProgramDiscount";
 import { PublicHeader } from "@/components/PublicHeader";
 import { getDictionary } from "@/lib/dictionaries";
@@ -13,7 +14,9 @@ import { isLocale, localePath, type Locale } from "@/lib/i18n";
 import { getLocalizedProgramById, getLocalizedPrograms, hasProgramCopy } from "@/lib/localized-data";
 import { matchesVisibilityRule } from "@/lib/filtering";
 import { formatShekelPrice, formatProgramPriceLabel, hasStartingPrice } from "@/lib/prices";
-import { SEGMENTS } from "@/lib/segments";
+import { WhatsAppIcon } from "@/components/WhatsAppIcon";
+import a from "@/components/album/album.module.css";
+import s from "@/components/album/program.module.css";
 import { createPageMetadata, siteUrl } from "@/lib/seo";
 import { getWhatsAppMessages, whatsappLink } from "@/lib/whatsapp";
 
@@ -187,7 +190,8 @@ export default async function LocalizedProgramPage({ params }: Props) {
   if (!program || !hasProgramCopy(locale, id)) notFound();
 
   const dict = getDictionary(locale);
-  const accent = SEGMENTS.all.accent;
+  const he = locale === "he";
+  const catalog = `${localePath(locale, "/all")}?program=${encodeURIComponent(program.id)}`;
   const waMessages = getWhatsAppMessages(locale);
   const indoorOnly = program.locations.length === 1 && program.locations[0] === "indoor";
   const includes = [...program.includes, ...(program.bundled ?? [])];
@@ -199,211 +203,112 @@ export default async function LocalizedProgramPage({ params }: Props) {
   // экранируем «<»: текст программы с "</script>" не должен ломать inline-скрипт
   const jsonLd = JSON.stringify(programJsonLd(locale, program)).replace(/</g, "\\u003c");
 
+  const outdoorOnly = program.locations.length === 1 && program.locations[0] === "outdoor";
+  const picksCostume = program.heroSlots.some(slot => slot.kind === "costume");
+  const pick = picksCostume ? "costume" : program.heroSlots[0]?.kind ?? (program.recommendedAddonIds?.length ? "addons" : null);
+  const chooseLabel = picksCostume
+    ? (he ? "בחירת תחפושת למנחה" : "Выбрать костюм ведущего")
+    : program.heroSlots.length
+      ? (he ? "בחירת דמות" : "Выбрать героя")
+      : program.recommendedAddonIds?.length
+        ? (he ? "בחירת תוספות" : "Выбрать дополнения")
+        : dict.common.openInCatalog;
+
   return (
-    <main id="main" className="min-h-screen bg-[#fffaf4] text-[var(--color-ink)]">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: jsonLd }}
-      />
-      <PublicHeader
-        locale={locale}
-        // страховка: у непереведённой программы нет HE-зеркала - переключатель ведёт в HE-каталог
-        langHrefOverrides={hasProgramCopy("he", id) ? undefined : { he: "/he/all" }}
-      />
-
-      <div className="mx-auto max-w-3xl px-5 pb-20 pt-6 sm:px-6">
-        {/* Breadcrumbs */}
-        <nav aria-label="breadcrumbs" className="text-xs text-[var(--color-ink-soft)]">
-          <ol className="flex flex-wrap items-center gap-1.5">
-            <li>
-              <Link href={localePath(locale)} className="underline-offset-4 transition hover:underline">
-                {dict.common.home}
-              </Link>
-            </li>
-            <li aria-hidden>·</li>
-            <li>
-              <Link
-                href={localePath(locale, "/all")}
-                className="underline-offset-4 transition hover:underline"
-              >
-                {dict.common.allPrograms}
-              </Link>
-            </li>
-            <li aria-hidden>·</li>
-            <li className="font-semibold text-[var(--color-ink)]">
-              <BidiText locale={locale}>{program.title}</BidiText>
-            </li>
-          </ol>
-        </nav>
-
-        <article className="mt-4 overflow-hidden rounded-[28px] bg-white shadow-[0_16px_40px_rgba(15,15,20,0.06)]">
-          {/* Cover */}
-          <div
-            className="relative flex aspect-[4/3] items-center justify-center overflow-hidden sm:aspect-[16/9]"
-            style={
-              program.cover
-                ? { background: "white" }
-                : { background: "linear-gradient(135deg, rgba(255,255,255,0.92), rgba(244,242,238,0.78))" }
-            }
-          >
-            {program.cover ? (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                src={program.cover}
-                alt={program.title}
-                className="h-full w-full object-cover"
-                style={{ objectPosition: "center 30%" }}
-              />
-            ) : (
-              <span className="text-8xl" style={{ filter: "drop-shadow(0 10px 28px rgba(15,15,20,0.12))" }}>
-                {program.emoji}
-              </span>
-            )}
-          </div>
-
-          <div className="p-5 sm:p-7">
-            <h1 className="text-center text-2xl font-bold tracking-tight sm:text-3xl">
-              <BidiText locale={locale}>{program.title}</BidiText>
-            </h1>
-            {program.tagline && (
-              <p className="mt-1 text-center text-sm text-[var(--color-ink-soft)]">
-                <BidiText locale={locale}>{program.tagline}</BidiText>
-              </p>
-            )}
-
-            {(program.ruOnly || indoorOnly) && (
-              <div className="mt-2 space-y-1 text-center text-xs font-semibold text-amber-600">
-                {program.ruOnly && <p>{dict.catalog.labels.ruOnlyNotice}</p>}
-                {indoorOnly && <p>{dict.catalog.labels.indoorNotice}</p>}
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
+      <PublicHeader locale={locale} langHrefOverrides={hasProgramCopy("he", id) ? undefined : { he: "/he/all" }} />
+      <main id="main" className={[a.feature, s.page].join(" ")}>
+        <div className={s.wrap}>
+          <nav aria-label={he ? "נתיב ניווט" : "Путь по сайту"}>
+            <ol className={s.crumbs}>
+              <li><Link href={localePath(locale)}>{dict.common.home}</Link></li>
+              <li aria-hidden>·</li>
+              <li><Link prefetch={false} href={localePath(locale, "/all")}>{dict.common.allPrograms}</Link></li>
+              <li aria-hidden>·</li>
+              <li aria-current="page"><BidiText locale={locale}>{program.title}</BidiText></li>
+            </ol>
+          </nav>
+          <article>
+            <div className={s.overview} data-album-list="">
+              <div className={s.picture}>
+                {program.cover ? (
+                  <ProgramCoverImage src={program.cover} alt={program.title}
+                    sizes="(min-width: 1280px) 563px, (min-width: 941px) 44vw, (min-width: 640px) min(90vw, 700px), 90vw"
+                    wide="desktop" priority className="h-full w-full object-cover" style={{ objectPosition: "center 30%" }} />
+                ) : <span aria-hidden>{program.emoji}</span>}
               </div>
-            )}
-
-            {/* Stat chips */}
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm text-[var(--color-ink-soft)]">
-              <span className="inline-flex items-center gap-1.5">
-                <Clock className="h-4 w-4" strokeWidth={2.2} />
-                <BidiText locale={locale}>{program.durationLabel}</BidiText>
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Users className="h-4 w-4" strokeWidth={2.2} />
-                <BidiText locale={locale}>{program.animatorsLabel ?? `${program.animators}`}</BidiText>
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Users className="h-4 w-4" strokeWidth={2.2} />
-                <BidiText locale={locale}>
-                  {program.maxKids === null
-                    ? dict.catalog.labels.unlimitedKids
-                    : dict.catalog.labels.upToKids(program.maxKids)}
-                </BidiText>
-              </span>
-            </div>
-
-            {/* Price */}
-            <div className="apple-glass mx-auto mt-5 w-fit rounded-2xl px-6 py-4 text-center">
-              <div className="text-xs font-medium uppercase tracking-wider text-[var(--color-ink-soft)]">
-                {hasStartingPrice(program.id) ? dict.catalog.labels.priceFrom : dict.catalog.labels.price}
-              </div>
-              <ProgramDiscount program={program} locale={locale} />
-              <div className="mt-1 text-3xl font-bold tabular-nums tracking-tight" dir="ltr">
-                {formatShekelPrice(program.priceFrom, locale)}
-              </div>
-              <p className="mx-auto mt-1 max-w-[320px] text-xs font-medium leading-snug text-[var(--color-muted)]">
-                {dict.catalog.labels.priceCityNote}
-              </p>
-            </div>
-
-            {program.note && (
-              <div className="mt-4 rounded-2xl p-4 text-sm" style={{ background: `${accent}14` }}>
-                <span className="font-medium">{dict.catalog.labels.important}</span>{" "}
-                <BidiText locale={locale}>{program.note}</BidiText>
-              </div>
-            )}
-
-            {/* Includes */}
-            <div className="mt-7">
-              <h2 className="mb-3 px-1 text-base font-semibold">{dict.catalog.labels.includes}</h2>
-              {program.includesHighlight && (
-                <div className="apple-glass mb-3 rounded-2xl px-4 py-3 text-[15px] font-semibold">
-                  <BidiText locale={locale}>{program.includesHighlight}</BidiText>
-                </div>
-              )}
-              <ul
-                className="overflow-hidden rounded-2xl"
-                style={{ background: "rgba(255,255,255,0.55)", border: "1px solid rgba(0,0,0,0.06)" }}
-              >
-                {includes.map((item, i) => (
-                  <li
-                    key={i}
-                    className="flex items-start gap-3 px-4 py-3 text-[15px]"
-                    style={{ borderTop: i === 0 ? "none" : "0.5px solid rgba(0,0,0,0.08)" }}
-                  >
-                    <Check className="mt-0.5 h-[18px] w-[18px] shrink-0" strokeWidth={2.5} style={{ color: accent }} />
-                    <span className="leading-snug">
-                      <BidiText locale={locale}>{item}</BidiText>
+              <div className={s.head}>
+                <h1 className={a.sectionTitle}><BidiText locale={locale}>{program.title}</BidiText></h1>
+                {program.tagline && <p><BidiText locale={locale}>{program.tagline}</BidiText></p>}
+                <div className={s.facts}>
+                  <span><Clock size={20} aria-hidden /><BidiText locale={locale}>{program.durationLabel}</BidiText></span>
+                  <span><UsersRound size={20} aria-hidden /><BidiText locale={locale}>{program.animatorsLabel ?? `${program.animators}`}</BidiText></span>
+                  <span><Users size={20} aria-hidden /><BidiText locale={locale}>
+                    {program.maxKids === null ? dict.catalog.labels.unlimitedKids
+                      : dict.catalog.labels.upToKids(program.maxKids) + (he ? " ילדים" : " детей")}
+                  </BidiText></span>
+                  {(outdoorOnly || indoorOnly) && (
+                    <span><MapPin size={20} aria-hidden />
+                      {indoorOnly ? dict.catalog.labels.indoorOnly : he ? "בחוץ בלבד" : "Только на улице"}
                     </span>
-                  </li>
+                  )}
+                </div>
+                {program.ruOnly && <p className={s.notice}>{dict.catalog.labels.ruOnlyNotice}</p>}
+                <div className={s.price}>
+                  <strong>
+                    {hasStartingPrice(program.id) && (he ? "החל מ־" : "от ")}
+                    <bdi dir="ltr">{formatShekelPrice(program.priceFrom, locale)}</bdi>
+                  </strong>
+                  <ProgramDiscount program={program} locale={locale} />
+                </div>
+                <div className={s.actions}>
+                  <Link href={pick ? `${catalog}&pick=${pick}` : catalog} scroll={false} className={a.primary} prefetch={false}>{chooseLabel}<ArrowRight aria-hidden /></Link>
+                  <a href={waHref} target="_blank" rel="noopener noreferrer">
+                    <WhatsAppIcon size={23} />WhatsApp
+                  </a>
+                </div>
+              </div>
+            </div>
+            <div className={s.included} data-album-enter="">
+              <h2>{dict.catalog.labels.includes}</h2>
+              {program.includesHighlight && <p><BidiText locale={locale}>{program.includesHighlight}</BidiText></p>}
+              <ul>
+                {includes.map((item, i) => (
+                  <li key={i}><Check size={19} aria-hidden strokeWidth={3} /><BidiText locale={locale}>{item}</BidiText></li>
                 ))}
               </ul>
-            </div>
-
-            {program.bonus && (
-              <div className="mt-5 rounded-2xl p-4 text-sm" style={{ background: `${accent}14` }}>
-                <span className="font-medium">{dict.catalog.labels.bonus}</span>{" "}
-                <BidiText locale={locale}>{program.bonus}</BidiText>
-              </div>
-            )}
-
-            {/* CTA */}
-            <div className="mt-8 text-center">
-              <a
-                href={waHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="cta-glow inline-flex items-center gap-2 rounded-full bg-[var(--color-whatsapp)] px-7 py-4 text-base font-black text-white transition active:scale-95"
-                style={{ ["--cta-glow-color" as unknown as string]: "rgba(37,211,102,0.45)" }}
-              >
-                <svg viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5" aria-hidden>
-                  <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z" />
-                </svg>
-                <BidiText locale={locale}>
-                  {dict.catalog.labels.writeAboutProgram(program.title, priceLabel)}
-                </BidiText>
-              </a>
-
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm font-semibold">
-                <Link
-                  href={`${localePath(locale, "/all")}?program=${encodeURIComponent(program.id)}`}
-                  className="text-[var(--color-ink)] underline-offset-4 hover:underline"
-                >
-                  {dict.common.openInCatalog}
-                </Link>
-                <Link
-                  href={localePath(locale, "/all")}
-                  className="text-[var(--color-ink-soft)] underline-offset-4 hover:underline"
-                >
-                  {dict.common.allProgramsTitle}
-                </Link>
+              {program.bonus && <p className={s.bonus}>
+                <strong>{dict.catalog.labels.bonus}</strong>{" "}<BidiText locale={locale}>{program.bonus}</BidiText>
+              </p>}
+              {program.note && <p><strong>{dict.catalog.labels.important}</strong>{" "}<BidiText locale={locale}>{program.note}</BidiText></p>}
+              {program.videos?.map((href,i) => (
+                <a key={href} className={s.videoLink} href={href} target="_blank" rel="noreferrer">
+                  {dict.catalog.labels.video(program.videos!.length > 1 ? i + 1 : undefined)}
+                </a>
+              ))}
+              <div className={s.actions}>
+                <a href={waHref} target="_blank" rel="noopener noreferrer">
+                  <WhatsAppIcon size={22} /><BidiText locale={locale}>{dict.catalog.labels.writeAboutProgram(program.title,priceLabel)}</BidiText>
+                </a>
+                <Link prefetch={false} href={catalog}>{dict.common.openInCatalog}</Link>
               </div>
             </div>
-
-            {/* Похожие программы */}
-            {related.length > 0 && (
-              <section className="mt-8 border-t border-black/5 pt-6">
-                <h2 className="mb-3 text-base font-semibold">{dict.program.relatedTitle}</h2>
-                <ul className="grid gap-4 sm:grid-cols-2">
-                  {related.map((item) => (
-                    <li key={item.id}>
-                      <ProgramCatalogCard locale={locale} program={item} />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-          </div>
-        </article>
-      </div>
-
+          </article>
+          {related.length > 0 && (
+            <section className={s.related}>
+              <h2>{dict.program.relatedTitle}</h2>
+              <ul>
+                {related.map(item => <li key={item.id}><ProgramCatalogCard locale={locale} program={item} /></li>)}
+              </ul>
+            </section>
+          )}
+          <Link href={localePath(locale, "/all")} prefetch={false} className={a.primary}>
+            {dict.common.allProgramsTitle}<ArrowRight aria-hidden />
+          </Link>
+        </div>
+      </main>
       <SiteFooter locale={locale} />
-    </main>
+    </>
   );
 }

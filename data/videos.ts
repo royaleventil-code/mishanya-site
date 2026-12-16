@@ -22,6 +22,8 @@ export type CartoonItem = {
   videoId: string;
   /** Название как на YouTube (включая авторские опечатки) - не менять */
   title: string;
+  /** Перевод для карточки. Оригинальное название сохраняем для YouTube. */
+  titleHe: string;
   /** Просмотры числом (зафиксированы 09.07.2026) - форматируются formatCartoonViews */
   views: number;
   /** Длительность для бейджа на превью, формат «м:сс» */
@@ -63,6 +65,7 @@ export const CARTOONS: readonly CartoonItem[] = [
   {
     videoId: "JTM2fqvwYlU",
     title: "Мишаня и Принцесса - история о том как Мишаня не хочет лечить зубы",
+    titleHe: "מישניה והנסיכה אצל רופא השיניים",
     views: 12_561_733,
     duration: "2:54",
     uploadDate: "2020-06-02",
@@ -74,6 +77,7 @@ export const CARTOONS: readonly CartoonItem[] = [
   {
     videoId: "2ibeeN96_0s",
     title: "Машуня делает Мишани мороженное",
+    titleHe: "משוניה מכינה גלידה למישניה",
     views: 11_024_704,
     duration: "3:36",
     uploadDate: "2020-08-30",
@@ -85,6 +89,7 @@ export const CARTOONS: readonly CartoonItem[] = [
   {
     videoId: "XyTGm6P3TYg",
     title: "История Принцессы и Мишани - собрались лечить зубы",
+    titleHe: "הנסיכה ומישניה חוזרים לרופא השיניים",
     views: 10_133_050,
     duration: "3:31",
     uploadDate: "2020-07-28",
@@ -96,6 +101,7 @@ export const CARTOONS: readonly CartoonItem[] = [
   {
     videoId: "FmN4KXPvNhk",
     title: "Mishanya and Mashunya have new pets",
+    titleHe: "חיות המחמד החדשות של מישניה ומשוניה",
     views: 5_841_694,
     duration: "5:13",
     uploadDate: "2020-09-23",
@@ -107,6 +113,7 @@ export const CARTOONS: readonly CartoonItem[] = [
   {
     videoId: "P4J27m1j_hc",
     title: "Mishanya found a doll and pretends to be a parent",
+    titleHe: "מישניה מוצא בובה ומשחק באבא",
     views: 5_491_647,
     duration: "3:36",
     uploadDate: "2020-09-09",
@@ -118,6 +125,7 @@ export const CARTOONS: readonly CartoonItem[] = [
   {
     videoId: "b-aH7QH0ITE",
     title: "Машуня играет в профессию как доктор",
+    titleHe: "משוניה משחקת ברופאה",
     views: 5_424_781,
     duration: "4:45",
     uploadDate: "2020-11-01",
@@ -129,6 +137,7 @@ export const CARTOONS: readonly CartoonItem[] = [
   {
     videoId: "dV0x5Xi-v4g",
     title: "Мишаня с папой в полицейского",
+    titleHe: "מישניה ואבא משחקים בשוטרים",
     views: 3_974_793,
     duration: "3:15",
     uploadDate: "2021-02-24",
@@ -140,6 +149,7 @@ export const CARTOONS: readonly CartoonItem[] = [
   {
     videoId: "8074lJAAxQ4",
     title: "Мишаня и Машуня играют в доктора Мишаня как доктор",
+    titleHe: "דוקטור מישניה מטפל במשוניה",
     views: 3_419_581,
     duration: "3:27",
     uploadDate: "2021-06-23",
@@ -151,6 +161,7 @@ export const CARTOONS: readonly CartoonItem[] = [
   {
     videoId: "CGVVRBQ09Hg",
     title: "Мишаня и Принцесса играют с Динозавром",
+    titleHe: "מישניה והנסיכה משחקים עם דינוזאור",
     views: 3_281_575,
     duration: "4:01",
     uploadDate: "2020-08-13",
@@ -163,6 +174,7 @@ export const CARTOONS: readonly CartoonItem[] = [
     videoId: "LrMYtJ02te0",
     // Опечатка «Мишня» - так на YouTube, название не менять
     title: "Мишня делает вкусное мороженное",
+    titleHe: "מישניה מכין גלידה",
     views: 3_132_991,
     duration: "4:19",
     uploadDate: "2020-08-16",
@@ -174,6 +186,7 @@ export const CARTOONS: readonly CartoonItem[] = [
   {
     videoId: "nKB3LHymwGU",
     title: "Мишаня не любит Малышей",
+    titleHe: "מישניה לומד להסתדר עם תינוקות",
     views: 3_071_191,
     duration: "4:41",
     uploadDate: "2020-09-12",
@@ -185,6 +198,7 @@ export const CARTOONS: readonly CartoonItem[] = [
   {
     videoId: "LBerZvjVQlI",
     title: "Пол это лава the floor is lava - новая смешная история с Мишаней и Принцессой",
+    titleHe: "הרצפה היא לבה עם מישניה והנסיכה",
     views: 3_038_369,
     duration: "4:28",
     uploadDate: "2020-06-07",
@@ -196,6 +210,7 @@ export const CARTOONS: readonly CartoonItem[] = [
   {
     videoId: "mKeM5OZvFd0",
     title: "Мишаня подстригает Принцессу I История про цветные волосы и слайм",
+    titleHe: "מישניה מספר את הנסיכה אחרי שסליים נדבק לשיער",
     views: 2_757_190,
     duration: "3:24",
     uploadDate: "2020-08-04",
@@ -207,6 +222,7 @@ export const CARTOONS: readonly CartoonItem[] = [
   {
     videoId: "_Lid3jw1ukY",
     title: "Mishanya copies Mashunya all day I Мишаня копирует Машуню весь день",
+    titleHe: "מישניה מחקה את משוניה כל היום",
     views: 2_528_445,
     duration: "4:27",
     uploadDate: "2021-01-12",
@@ -218,6 +234,7 @@ export const CARTOONS: readonly CartoonItem[] = [
   {
     videoId: "AhigMNLD35w",
     title: "Мишаня и Принцесса играют с волшебными фотографиями",
+    titleHe: "מישניה והנסיכה מגלים תמונות קסומות",
     views: 2_185_970,
     duration: "3:38",
     uploadDate: "2020-06-13",
@@ -229,6 +246,7 @@ export const CARTOONS: readonly CartoonItem[] = [
   {
     videoId: "n_TM0R7cJz4",
     title: "Мишаня и Машуня Шоколад и Газировка Челлендж",
+    titleHe: "אתגר השוקולד והסודה של מישניה ומשוניה",
     views: 1_690_971,
     duration: "5:21",
     uploadDate: "2020-07-31",
@@ -240,6 +258,7 @@ export const CARTOONS: readonly CartoonItem[] = [
   {
     videoId: "SUrOva2vZPA",
     title: "Принцесса помогает больному Мишане",
+    titleHe: "הנסיכה עוזרת למישניה החולה",
     views: 1_479_090,
     duration: "4:19",
     uploadDate: "2020-07-25",
@@ -251,6 +270,7 @@ export const CARTOONS: readonly CartoonItem[] = [
   {
     videoId: "0TvS85_EB-A",
     title: "Принцесса не хочет играть с Мишаней как робот",
+    titleHe: "הנסיכה ומישניה הרובוט",
     views: 1_199_976,
     duration: "4:42",
     uploadDate: "2020-07-12",
@@ -262,6 +282,7 @@ export const CARTOONS: readonly CartoonItem[] = [
   {
     videoId: "yXx2CD2Op6A",
     title: "Мишаня и его ошибки в поведении - правила поведения для детей",
+    titleHe: "מישניה לומד כללי התנהגות",
     views: 1_057_895,
     duration: "4:26",
     uploadDate: "2020-06-25",
@@ -273,6 +294,7 @@ export const CARTOONS: readonly CartoonItem[] = [
   {
     videoId: "4UUPaO8Pf74",
     title: "Мишаня c волшебной рулеткой и его забавные котята",
+    titleHe: "גלגל הקסם והחתלתולים של מישניה",
     views: 850_131,
     duration: "4:10",
     uploadDate: "2020-08-09",
@@ -284,6 +306,7 @@ export const CARTOONS: readonly CartoonItem[] = [
   {
     videoId: "uqpclhoZhr4",
     title: "Песенка про Дантиста | Песенка про стоматолога",
+    titleHe: "שיר על רופא השיניים",
     views: 844_359,
     duration: "2:47",
     uploadDate: "2021-06-11",

@@ -2,12 +2,18 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Clock3, Compass, Languages, MapPin, Puzzle, Users, X } from "lucide-react";
+import { ArrowRight, ChevronDown, Clock3, Compass, Languages, MapPin, Users, X } from "lucide-react";
+import { ProgramCoverImage } from "@/components/ProgramCoverImage";
 import { getQuestsForAge, QUEST_CATEGORIES, QUEST_COPY, QUEST_PRICE_FROM, type Quest } from "@/data/quests";
 import { getQuestStartingPrice } from "@/data/quest-pricing";
+import { getAgePhotoCover } from "@/lib/filtering";
 import type { Locale } from "@/lib/i18n";
+import type { Gender } from "@/lib/types";
 import { formatShekelPrice } from "@/lib/prices";
 import { QuestPricing, QuestPriceAmount } from "./QuestPricing";
+import { getDictionary } from "@/lib/dictionaries";
+import a from "../album/album.module.css";
+import catalog from "../album/catalog.module.css";
 import s from "./quest-menu.module.css";
 
 function rangeLabel(value: readonly [number, number] | number): string {
@@ -42,8 +48,9 @@ function QuestDetails({ quest, locale, age, first }: { quest: Quest; locale: Loc
   );
 }
 
-export function QuestCatalogEntry({ locale = "ru", age, accent }: { locale?: Locale; age?: number; accent: string }) {
+export function QuestCatalogEntry({ locale = "ru", age, gender, accent }: { locale?: Locale; age?: number; gender?: Gender; accent: string }) {
   const copy = QUEST_COPY[locale];
+  const cover = getAgePhotoCover("quests", { age, gender }) ?? "/programs/covers/quests.webp";
   const [open, setOpen] = useState(false);
   const [chosenAge, setChosenAge] = useState("");
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -63,7 +70,7 @@ export function QuestCatalogEntry({ locale = "ru", age, accent }: { locale?: Loc
     const url = new URL(window.location.href);
     url.searchParams.delete("quests");
     url.searchParams.delete("questAge");
-    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
     triggerRef.current?.focus();
   }, []);
 
@@ -104,24 +111,40 @@ export function QuestCatalogEntry({ locale = "ru", age, accent }: { locale?: Loc
     url.searchParams.delete("program");
     url.searchParams.set("quests", "1");
     if (age === undefined && chosenAge) url.searchParams.set("questAge", chosenAge);
-    window.history.pushState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+    window.history.pushState(null, "", `${url.pathname}${url.search}${url.hash}`);
     setOpen(true);
   };
 
   return (
     <>
-      <button ref={triggerRef} id="quests" type="button" aria-label={copy.title} aria-describedby="quest-entry-price" aria-haspopup="dialog" aria-expanded={open} onClick={openMenu} className={s.entry} style={{ "--quest-accent": accent } as CSSProperties}>
-        <div className={s.cover} aria-hidden="true"><span className={s.route} /><Compass className={s.coverCompass} size={48} strokeWidth={1.3} /><Puzzle size={94} strokeWidth={1.35} /><span className={s.coverStar}>✦</span></div>
-        <div className={s.entryText}><h2>{copy.title}</h2><p>{locale === "he" ? "הרפתקאות, תעלומות ומשחקי חשיבה" : "Приключения, загадки и сюжетные игры"}</p><span id="quest-entry-price" className={s.pricePill}>{locale === "he" ? "החל מ־" : "от "}<bdi dir="ltr">{formatShekelPrice(QUEST_PRICE_FROM, locale)}</bdi></span><span className={s.agePill}>{age === undefined ? (locale === "he" ? "בחרו את גיל המשתתפים" : "Выберите возраст участников") : `${ageText} · ${countLabel}`}</span><span className={s.openLabel}>{locale === "he" ? "לצפייה בקווסטים" : "Выбрать квест"}<ChevronDown size={16} aria-hidden /></span></div>
+      <button ref={triggerRef} id="quests" type="button" aria-label={copy.title} aria-describedby="quest-entry-price" aria-haspopup="dialog" aria-expanded={open} onClick={openMenu} className={`${a.event} ${catalog.card} ${s.entry}`}>
+        <div className={catalog.cardCover}>
+          <ProgramCoverImage src={cover} alt="" className="h-full w-full object-cover"
+            sizes="(min-width: 1350px) 295px, (min-width: 1100px) 22vw, (min-width: 760px) 30vw, (min-width: 360px) 45vw, 91vw" />
+        </div>
+        <div className={a.details}>
+          <h2>{copy.title}</h2>
+          <p>{locale === "he" ? "הרפתקאות, תעלומות ומשחקי חשיבה" : "Приключения, загадки и сюжетные игры"}</p>
+          <div className={a.facts}>
+            <span><Users size={17} aria-hidden />
+              {hasAge ? `${ageText} · ${countLabel}` : (locale === "he" ? "מגיל 5" : "От 5 лет")}
+            </span>
+          </div>
+          <div className={a.priceRow}>
+            <strong id="quest-entry-price">
+              {locale === "he" ? "החל מ־" : "от "}<bdi dir="ltr">{formatShekelPrice(QUEST_PRICE_FROM, locale)}</bdi>
+            </strong>
+            <span><span>{getDictionary(locale).catalog.labels.details}</span><ArrowRight size={18} aria-hidden /></span>
+          </div>
+        </div>
       </button>
-
       {open && typeof document !== "undefined" && createPortal(
         <div className={s.backdrop} onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
           <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="quest-menu-title" aria-describedby="quest-menu-intro" dir={locale === "he" ? "rtl" : "ltr"} className={s.dialog} style={{ "--quest-accent": accent } as CSSProperties}>
             <header className={s.header}><div><p>{locale === "he" ? "תוכניות לאירוע שלכם" : "Программы для вашего праздника"}</p><h2 id="quest-menu-title">{copy.title}{hasAge && <span>{ageText}</span>}</h2></div><button ref={closeRef} type="button" onClick={close} aria-label={locale === "he" ? "סגירת הקווסטים" : "Закрыть квесты"} className={s.close}><X size={22} aria-hidden /></button></header>
             <div className={s.body}>
               <p id="quest-menu-intro" className={s.intro}>{hasAge ? (locale === "he" ? "כאן מופיעים רק קווסטים המתאימים לגיל שבחרתם. פתחו קווסט כדי לקרוא את הפרטים." : "Здесь только квесты, подходящие выбранному возрасту. Откройте название, чтобы прочитать описание.") : (locale === "he" ? "בחרו גיל ונציג רק קווסטים שמתאימים למשתתפים." : "Выберите возраст — покажем только подходящие участникам квесты.")}</p>
-              {age === undefined && <div className={s.ageChoice}><label htmlFor="quest-age">{locale === "he" ? "גיל המשתתפים" : "Возраст участников"}</label><select id="quest-age" value={chosenAge} onChange={(event) => { setChosenAge(event.target.value); const url = new URL(window.location.href); if (event.target.value) url.searchParams.set("questAge", event.target.value); else url.searchParams.delete("questAge"); window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`); }}><option value="">{locale === "he" ? "בחרו גיל" : "Выберите возраст"}</option>{Array.from({ length: 14 }, (_, index) => index + 5).map((item) => <option key={item} value={item}>{ageLabel(item, locale)}</option>)}</select></div>}
+              {age === undefined && <div className={s.ageChoice}><label htmlFor="quest-age">{locale === "he" ? "גיל המשתתפים" : "Возраст участников"}</label><select id="quest-age" value={chosenAge} onChange={(event) => { setChosenAge(event.target.value); const url = new URL(window.location.href); if (event.target.value) url.searchParams.set("questAge", event.target.value); else url.searchParams.delete("questAge"); window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`); }}><option value="">{locale === "he" ? "בחרו גיל" : "Выберите возраст"}</option>{Array.from({ length: 14 }, (_, index) => index + 5).map((item) => <option key={item} value={item}>{ageLabel(item, locale)}</option>)}</select></div>}
               {hasAge && QUEST_CATEGORIES.map((group) => {
                 const quests = matching.filter((quest) => quest.category === group.id);
                 if (!quests.length) return null;

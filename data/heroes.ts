@@ -2,6 +2,7 @@ import type { Hero } from "@/lib/types";
 
 export const HEROES: Hero[] = [
   // === COSTUMES (ведущие в образе) ===
+  { id: "sonic-costume", name: "Соник (костюм)", kind: "costume", segments: ["all", "boy", "girl"], languages: ["ru", "he"] },
   { id: "pj-owlette", name: "Алетт (PJ Masks)", kind: "costume", segments: ["all", "boy", "girl"], languages: ["ru", "he"], hiddenFor: [{ gender: "boy", minAge: 4 }] },
   { id: "anna", name: "Анна (Frozen)", kind: "costume", segments: ["all", "boy", "girl"], languages: ["ru", "he"], hiddenFor: [{ gender: "boy", minAge: 4 }] },
   { id: "bumblebee", name: "Бамблби", kind: "costume", segments: ["all", "boy"], languages: ["ru"], hiddenFor: [{ gender: "boy", maxAge: 3 }] },
@@ -169,6 +170,7 @@ export function getHeroImage(id: string): string | null {
     "nu-pogodi-wolf-hare": "/heroes/nu-pogodi-wolf-hare.png",
     olaf: "/heroes/olaf.png",
     "pikachu-mascot": "/heroes/pikachu-mascot-transparent.png",
+    "sonic-costume": "/heroes/sonic-costume.webp",
     "sonic-mascot": "/heroes/sonic-mascot.png",
     "stitch-mascot": "/heroes/stitch-mascot.png",
     tom: "/heroes/tom.png",
@@ -207,7 +209,7 @@ export function getHeroEmoji(id: string): string {
     "marshall-mascot": "🐕", "mickey-mouse-mascot": "🐭", "minnie-mouse-mascot": "🎀",
     minion: "🍌", "masha-bear-inflatable": "🐻", ninjago: "🥷",
     "nu-pogodi-wolf": "🐺", "nu-pogodi-hare": "🐰", "nu-pogodi-wolf-hare": "🐺", olaf: "⛄",
-    "pikachu-mascot": "⚡", "sonic-mascot": "💨", "stitch-mascot": "👽", tom: "🐱", "tom-and-jerry": "🐱",
+    "pikachu-mascot": "⚡", "sonic-costume": "💨", "sonic-mascot": "💨", "stitch-mascot": "👽", tom: "🐱", "tom-and-jerry": "🐱",
     "huggy-wuggy-mascot": "💙", "hulk-mascot": "💚", "ninja-turtle": "🐢",
   };
   return map[id] ?? "🎭";

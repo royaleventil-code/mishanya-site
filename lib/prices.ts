@@ -15,16 +15,17 @@ export function formatShekelPrice(amount: number, locale: Locale = "ru"): string
   return `${formatLocalizedPriceAmount(amount, locale)} ₪`;
 }
 
-export function hasStartingPrice(programId: string): boolean {
-  return programId === "circus";
+export function hasStartingPrice(programId: string, addonCount = 0): boolean {
+  return programId === "circus" || addonCount > 0;
 }
 
 export function formatProgramPriceLabel(
   programId: string,
   amount: number,
   locale: Locale = "ru",
+  addonCount = 0,
 ): string {
   const price = formatShekelPrice(amount, locale);
-  if (locale === "he") return hasStartingPrice(programId) ? `החל מ־${price}` : price;
-  return hasStartingPrice(programId) ? `от ${price}` : price;
+  if (locale === "he") return hasStartingPrice(programId, addonCount) ? `החל מ־${price}` : price;
+  return hasStartingPrice(programId, addonCount) ? `от ${price}` : price;
 }

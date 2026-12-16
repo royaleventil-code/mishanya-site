@@ -8,6 +8,7 @@ const MASCOT_ORDER = [
 
 const BOYS_ORDER = [
   "spiderman",
+  "sonic-costume",
   "captain-america",
   "racer",
   "optimus-prime",
@@ -107,7 +108,7 @@ const GIRL_AUDIENCE_HERO_IDS = new Set([
 export const HERO_ORDER: Partial<Record<SegmentId, string[]>> = {
   boy: [...MASCOT_ORDER, ...BOYS_ORDER],
   girl: MASCOT_ORDER,
-  all: MASCOT_ORDER,
+  all: [...MASCOT_ORDER, "sonic-costume"],
 };
 
 type AudienceSide = "boy" | "girl";

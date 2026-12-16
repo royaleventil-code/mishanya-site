@@ -1,24 +1,34 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, animate, motion, useMotionValue } from "framer-motion";
-import { Banknote, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, MapPin, MessageCircle, Users, X } from "lucide-react";
+import { AnimatePresence, animate, motion, MotionConfig, useMotionValue } from "framer-motion";
+import { ProgramSummary } from "@/components/album/ProgramSummary";
+import { CatalogTools } from "@/components/album/CatalogTools";
+import { motionAllowed, useMotionAllowed, useResultMotion } from "@/components/album/useAlbumMotion";
+import { WhatsAppIcon } from "@/components/WhatsAppIcon";
+import { getQuestsForAge } from "@/data/quests";
+import { catalogMatches, catalogPreferences, findSlotHeroes, emptyCatalog, readCatalogQuery, searchKey, writeCatalogQuery, type CatalogQuery } from "@/lib/catalog-search";
+import a from "./album/album.module.css";
+import s from "./album/catalog.module.css";
+import { ArrowUp, Plus, Search, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Users, X } from "lucide-react";
 import { BidiText } from "@/components/BidiText";
+import { ProgramCoverImage } from "@/components/ProgramCoverImage";
 import { ProgramDiscount } from "@/components/ProgramDiscount";
-import type { Addon, AudienceContext, Hero, Program, SegmentId } from "@/lib/types";
-import { filterHeroes, filterPrograms, getProgramCover } from "@/lib/filtering";
-import { sortHeroes } from "@/lib/heroOrder";
+import type { Addon, AudienceContext, Hero, HeroSlot, Program, SegmentId } from "@/lib/types";
+import { filterPrograms, getProgramCover } from "@/lib/filtering";
+import { heroesForSlot, slotPreviewSize, heroProgramRank, programsForHero, fixedProgramHero } from "@/lib/hero-slots";
+import { withCoverHeroFirst } from "@/lib/cover-heroes";
 import { getDictionary } from "@/lib/dictionaries";
 import type { Locale } from "@/lib/i18n";
-import { getLocalizedAddons } from "@/lib/localized-data";
+import { getLocalizedAddons, getLocalizedHeroes, getLocalizedPrograms } from "@/lib/localized-data";
 import { getWhatsAppMessages, whatsappLink } from "@/lib/whatsapp";
 import { formatProgramPriceLabel, formatShekelPrice, hasStartingPrice } from "@/lib/prices";
 import { getHeroEmoji, getHeroImage } from "@/data/heroes";
-import { PikachuPortrait } from "@/components/PikachuPortrait";
 import { QuestCatalogEntry } from "@/components/quests/QuestCatalogEntry";
 
 type Props = {
+  title: string;
   locale?: Locale;
   segment: SegmentId;
   accent: string;
@@ -27,233 +37,36 @@ type Props = {
   audience?: AudienceContext;
 };
 
+// Fill complete rows in each of the 2, 3 and 4 column layouts.
+const pageSize = 12;
 type AddonItem = Addon;
 type HeroChoice = {
   label: string;
   hero: Hero;
 };
 
-type ProgramMoodConfig = {
-  tint: string;
-  glow: string;
-  accent: string;
-  marks: string[];
-};
-
-const PROGRAM_MOODS: Record<string, ProgramMoodConfig> = {
-  chemistry: {
-    tint: "rgba(20, 184, 166, 0.24)",
-    glow: "rgba(16, 185, 129, 0.34)",
-    accent: "#14b8a6",
-    marks: ["●", "○", "✦"],
-  },
-  neon: {
-    tint: "rgba(168, 85, 247, 0.28)",
-    glow: "rgba(34, 211, 238, 0.32)",
-    accent: "#a855f7",
-    marks: [" - ", "✦", " - "],
-  },
-  "harry-potter": {
-    tint: "rgba(245, 158, 11, 0.24)",
-    glow: "rgba(124, 58, 237, 0.24)",
-    accent: "#f59e0b",
-    marks: ["✦", "✧", "✦"],
-  },
-  "super-heroes": {
-    tint: "rgba(37, 99, 235, 0.24)",
-    glow: "rgba(239, 68, 68, 0.28)",
-    accent: "#2563eb",
-    marks: ["▰", "▱", "▰"],
-  },
-  kpop: {
-    tint: "rgba(236, 72, 153, 0.24)",
-    glow: "rgba(99, 102, 241, 0.28)",
-    accent: "#ec4899",
-    marks: ["♪", "✦", "♪"],
-  },
-  tiktok: {
-    tint: "rgba(6, 182, 212, 0.24)",
-    glow: "rgba(244, 63, 94, 0.28)",
-    accent: "#06b6d4",
-    marks: ["♪", "↗", "♪"],
-  },
-  foam: {
-    tint: "rgba(125, 211, 252, 0.26)",
-    glow: "rgba(45, 212, 191, 0.28)",
-    accent: "#0ea5e9",
-    marks: ["○", "●", "○"],
-  },
-};
-
-const GIRL_COSTUME_HERO_IDS = {
-  young: [
-    "elsa",
-    "sky",
-    "unicorn",
-    "ladybug",
-    "lol-bee",
-    "lol-unicorn",
-    "stitch",
-    "pj-owlette",
-    "minnie-mouse",
-    "fixiki-girl",
-    "mashenka",
-    "anna",
-    "barbie",
-    "kpop-rumi",
-    "mermaid",
-    "troll-poppy",
-    "rapunzel",
-    "cat-noir",
-    "popit-girl",
-    "tinker-bell",
-    "pj-gekko",
-    "racer",
-    "troll-branch",
-    "fixiki-boy",
-  ],
-  middle: [
-    "elsa",
-    "sky",
-    "unicorn",
-    "minnie-mouse",
-    "stitch",
-    "lol-bee",
-    "kpop-rumi",
-    "kpop-mira",
-    "kpop-zoey",
-    "wednesday",
-    "barbie",
-    "ladybug",
-    "lol-unicorn",
-    "pj-owlette",
-    "anna",
-    "fixiki-girl",
-    "rapunzel",
-    "minecraft-girl",
-    "mashenka",
-    "mermaid",
-    "cat-noir",
-    "popit-girl",
-    "troll-poppy",
-    "tinker-bell",
-    "racer",
-    "dinosaur",
-    "pj-catboy",
-    "troll-branch",
-    "fixiki-boy",
-  ],
-  older: [
-    "kpop-rumi",
-    "kpop-mira",
-    "kpop-zoey",
-    "tiktoker-girl",
-    "wednesday",
-    "minecraft-girl",
-    "elsa",
-    "stitch",
-    "unicorn",
-    "barbie",
-    "minnie-mouse",
-    "lol-bee",
-    "sky",
-    "pj-owlette",
-    "anna",
-    "ladybug",
-    "lol-unicorn",
-    "popit-girl",
-    "mermaid",
-    "harry-potter",
-    "hermione",
-    "dinosaur",
-    "marvel",
-    "mickey-mouse",
-    "tiktoker-boy",
-  ],
-} as const;
-
-const GIRL_MASCOT_HERO_IDS = {
-  young: [
-    "unicorn-mascot",
-    "bunny",
-    "olaf",
-    "marshall-mascot",
-    "lol-unicorn-mascot",
-    "lol-bee-mascot",
-    "mickey-mouse-mascot",
-    "minnie-mouse-mascot",
-    "stitch-mascot",
-    "sonic-mascot",
-    "pikachu-mascot",
-    "tom-and-jerry",
-    "minion",
-    "masha-bear-inflatable",
-    "nu-pogodi-wolf-hare",
-  ],
-  middle: [
-    "unicorn-mascot",
-    "lol-unicorn-mascot",
-    "lol-bee-mascot",
-    "marshall-mascot",
-    "olaf",
-    "bunny",
-    "stitch-mascot",
-    "kissy-missy",
-    "labubu",
-    "minnie-mouse-mascot",
-    "tom-and-jerry",
-    "minion",
-    "sonic-mascot",
-    "pikachu-mascot",
-    "dj-marshmello",
-    "mickey-mouse-mascot",
-    "masha-bear-inflatable",
-  ],
-  older: [
-    "dj-marshmello",
-    "unicorn-mascot",
-    "bunny",
-    "kissy-missy",
-    "labubu",
-    "lol-unicorn-mascot",
-    "lol-bee-mascot",
-    "marshall-mascot",
-    "stitch-mascot",
-    "minnie-mouse-mascot",
-    "olaf",
-    "pikachu-mascot",
-    "sonic-mascot",
-    "mickey-mouse-mascot",
-    "huggy-wuggy-mascot",
-  ],
-} as const;
-
 function formatPrice(price: number, locale: Locale): string {
   return formatShekelPrice(price, locale);
 }
 
-function programPriceLabel(program: Program, locale: Locale, amount = program.priceFrom): string {
-  return formatProgramPriceLabel(program.id, amount, locale);
-}
-
-function programPriceDisplayParts(programId: string, amount: number, locale: Locale): { prefix: string; price: string } {
+function programPriceDisplayParts(programId: string, amount: number, locale: Locale, addonCount = 0): { prefix: string; price: string } {
   const price = formatPrice(amount, locale);
   return {
-    prefix: hasStartingPrice(programId) ? (locale === "he" ? "החל מ־" : "от ") : "",
+    prefix: hasStartingPrice(programId, addonCount) ? (locale === "he" ? "החל מ־" : "от ") : "",
     price,
   };
 }
 
-function programPriceCtaParts(program: Program, amount: number, locale: Locale): { prefix: string; price: string } {
+function programPriceCtaParts(program: Program, amount: number, locale: Locale, addonCount: number): { prefix: string; price: string } {
   const price = formatPrice(amount, locale);
   if (locale === "he") {
     return {
-      prefix: hasStartingPrice(program.id) ? "החל מ־" : "ב־",
+      prefix: hasStartingPrice(program.id, addonCount) ? "החל מ־" : "ב־",
       price,
     };
   }
   return {
-    prefix: hasStartingPrice(program.id) ? "от " : "за ",
+    prefix: hasStartingPrice(program.id, addonCount) ? "от " : "за ",
     price,
   };
 }
@@ -286,15 +99,20 @@ function audienceIntroText(locale: Locale, audience?: AudienceContext): Audience
   return catalog.fallbackIntro;
 }
 
-function getProgramIdFromUrl(): string | null {
-  if (typeof window === "undefined") return null;
-  return new URLSearchParams(window.location.search).get("program")?.trim() || null;
+function subscribeToCatalog(notify: () => void) {
+  window.addEventListener("popstate", notify);
+  window.addEventListener("catalogchange", notify);
+  return () => {
+    window.removeEventListener("popstate", notify);
+    window.removeEventListener("catalogchange", notify);
+  };
 }
 
 function syncProgramIdToUrl(programId: string | null, mode: "push" | "replace") {
   if (typeof window === "undefined") return;
 
   const url = new URL(window.location.href);
+  url.searchParams.delete("pick");
   if (programId) {
     url.searchParams.set("program", programId);
   } else {
@@ -306,10 +124,11 @@ function syncProgramIdToUrl(programId: string | null, mode: "push" | "replace") 
   if (nextUrl === currentUrl) return;
 
   if (mode === "push") {
-    window.history.pushState(window.history.state, "", nextUrl);
+    window.history.pushState(null, "", nextUrl);
   } else {
-    window.history.replaceState(window.history.state, "", nextUrl);
+    window.history.replaceState(null, "", nextUrl);
   }
+  window.dispatchEvent(new Event("catalogchange"));
 }
 
 function heroChoiceLabel(label: string, locale: Locale): string {
@@ -325,66 +144,74 @@ function heroChoiceLabel(label: string, locale: Locale): string {
   return label;
 }
 
-function girlAgeGroup(audience?: AudienceContext): keyof typeof GIRL_COSTUME_HERO_IDS | null {
-  if (audience?.gender !== "girl" || typeof audience.age !== "number") return null;
-  if (audience.age >= 1 && audience.age <= 3) return "young";
-  if (audience.age >= 4 && audience.age <= 6) return "middle";
-  if (audience.age >= 7 && audience.age <= 10) return "older";
-  return null;
-}
-
-function girlHeroIdsForSlot(
-  audience: AudienceContext | undefined,
-  kind: Hero["kind"],
-): string[] | null {
-  const ageGroup = girlAgeGroup(audience);
-  if (!ageGroup) return null;
-  return [...(kind === "costume" ? GIRL_COSTUME_HERO_IDS[ageGroup] : GIRL_MASCOT_HERO_IDS[ageGroup])];
-}
-
-export function ProgramsSection({ locale = "ru", segment, accent, programs, heroes, audience }: Props) {
+export function ProgramsSection({ title, locale = "ru", segment, accent, programs, heroes, audience }: Props) {
   const dict = getDictionary(locale);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const address = useSyncExternalStore(subscribeToCatalog, () => window.location.search, () => null);
+  const params = useMemo(() => new URLSearchParams(address ?? ""), [address]);
+  const query = useMemo(() => readCatalogQuery(params), [params]);
+  const selectedId = params.get("program")?.trim();
   const [slideDirection, setSlideDirection] = useState<-1 | 1>(1);
   const [modalRoot] = useState<HTMLElement | null>(() =>
     typeof document === "undefined" ? null : document.body,
   );
+  const allowMotion = useMotionAllowed();
   const audienceIntro = audienceIntroText(locale, audience);
+  const [tileLimit, setTileLimit] = useState(pageSize);
+  const otherTitles = useMemo(() => new Map(
+    getLocalizedPrograms(locale === "he" ? "ru" : "he").map(program => [program.id, program.title]),
+  ), [locale]);
+  const requestedHero = query.hero ? heroes.find(h => h.id === query.hero && h.segments.length && h.languages.length) : undefined;
+  const browsing = query.category === "heroes" && !query.hero;
+  const hasFilters = Boolean(query.category || query.hero || query.guests || query.place || query.spoken || query.budget);
+  const term = searchKey(query.q);
+  const showQuests = (!audience?.age || getQuestsForAge(audience.age).length > 0)
+    && !hasFilters && (!term || ["квесты", "קווסטים", "quests"].some(label => label.includes(term)));
+  const changeQuery = (next: CatalogQuery) => {
+    setTileLimit(pageSize);
+    const url = new URL(window.location.href);
+    writeCatalogQuery(url.searchParams, next);
+    if (browsing && next.hero) {
+      window.history.pushState(null, "", url.pathname + url.search + url.hash);
+      document.getElementById("selection")?.scrollIntoView({ behavior: "instant" });
+    } else {
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    }
+    window.dispatchEvent(new Event("catalogchange"));
+  };
 
-  const visiblePrograms = useMemo(
-    () => filterPrograms(programs, segment, { kidsCount: null, location: null, language: null }, audience),
-    [programs, segment, audience],
-  );
+  const available = useMemo(() => filterPrograms(programs, segment, {
+      kidsCount: null,
+      location: query.place || null,
+      language: query.spoken || null,
+    }, audience).filter(program => catalogMatches(program, query, otherTitles.get(program.id))),
+    [programs, segment, audience, query, otherTitles]);
+
+  const visiblePrograms = useMemo(() => {
+    if (browsing) return [];
+    const matches = query.hero ? programsForHero(available, query.hero, heroes, segment, audience, query.spoken) : available;
+    return query.order === "price" ? [...matches].sort((a, b) => a.priceFrom - b.priceFrom) : matches;
+  }, [available, segment, audience, query, heroes, browsing]);
+
+  const listLimit = tileLimit - (showQuests ? 1 : 0);
+  const remaining = visiblePrograms.length - listLimit;
+  const grid = useResultMotion(visiblePrograms.slice(0, listLimit).map(p => p.id).join(" ") + (showQuests ? " quests" : ""));
 
   const selectedIndex = selectedId
     ? visiblePrograms.findIndex((p) => p.id === selectedId)
     : -1;
   const selectedProgram = selectedId
-    ? visiblePrograms[selectedIndex] ?? programs.find((p) => p.id === selectedId) ?? null
+    ? visiblePrograms[selectedIndex] ?? (!query.hero && !query.category ? programs.find((p) => p.id === selectedId) : null) ?? null
     : null;
   const selectedPosition = selectedIndex >= 0 ? selectedIndex + 1 : undefined;
   const canGoPrevious = selectedIndex > 0;
   const canGoNext = selectedIndex >= 0 && selectedIndex < visiblePrograms.length - 1;
 
-  useEffect(() => {
-    const syncSelectedProgramFromUrl = () => setSelectedId(getProgramIdFromUrl());
-    const timer = window.setTimeout(syncSelectedProgramFromUrl, 0);
-    window.addEventListener("popstate", syncSelectedProgramFromUrl);
-
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener("popstate", syncSelectedProgramFromUrl);
-    };
-  }, []);
-
   const openProgram = useCallback((programId: string) => {
     syncProgramIdToUrl(programId, "push");
-    setSelectedId(programId);
   }, []);
 
   const closeProgram = useCallback(() => {
     syncProgramIdToUrl(null, "replace");
-    setSelectedId(null);
   }, []);
 
   const navigateProgram = useCallback(
@@ -395,7 +222,6 @@ export function ProgramsSection({ locale = "ru", segment, accent, programs, hero
       if (nextProgram) {
         setSlideDirection(direction);
         syncProgramIdToUrl(nextProgram.id, "replace");
-        setSelectedId(nextProgram.id);
       }
     },
     [selectedId, visiblePrograms],
@@ -404,30 +230,27 @@ export function ProgramsSection({ locale = "ru", segment, accent, programs, hero
   useEffect(() => {
     if (!selectedProgram) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSelectedId(null);
+      if (e.key === "Escape") closeProgram();
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === "ArrowLeft") navigateProgram(locale === "he" ? 1 : -1);
       if (e.key === "ArrowRight") navigateProgram(locale === "he" ? -1 : 1);
     };
     document.addEventListener("keydown", onKey);
+    const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
+      document.body.style.overflow = previousOverflow;
     };
-  }, [locale, navigateProgram, selectedProgram]);
+  }, [closeProgram, locale, navigateProgram, selectedProgram]);
 
   return (
-    <section className="mx-auto max-w-3xl px-5 sm:px-6 pb-10">
-      {audience?.age && audience.gender && (
-        <div className="mt-5 rounded-3xl bg-white px-5 py-4 text-center text-[15px] leading-7 shadow-[var(--shadow-card)] ring-1 ring-black/[0.04] sm:text-base">
-          <span className="block font-black"><BidiText locale={locale}>{audienceIntro.lead}</BidiText></span>
-          <span className="mt-1 block text-[var(--color-ink-soft)]"><BidiText locale={locale}>{audienceIntro.body}</BidiText></span>
-        </div>
-      )}
-
-      {/* Programs grid */}
-      <div className="mt-8 grid sm:grid-cols-2 gap-4">
-        {visiblePrograms.map((p, index) => (
+    <section className={s.catalogSection} id="selection" data-initial={address === null ? "" : undefined}>
+      <CatalogTools locale={locale} title={title} query={query} change={changeQuery} count={visiblePrograms.length}
+        showQuests={showQuests} requestedHero={requestedHero} heroes={heroes} audience={audience}
+        available={available} segment={segment} advice={audience?.age && audience.gender ? audienceIntro : undefined} />
+      <div ref={grid} className={s.grid} id="program-list" data-album-list="">
+        {visiblePrograms.slice(0, listLimit).map((p, index) => (
           <Fragment key={p.id}>
             <ProgramCard
               program={p}
@@ -435,41 +258,72 @@ export function ProgramsSection({ locale = "ru", segment, accent, programs, hero
               accent={accent}
               segment={segment}
               audience={audience}
+              priorityCover={index === 0}
+              selectedHero={requestedHero}
               onOpen={() => openProgram(p.id)}
             />
-            {index === 1 && <QuestCatalogEntry key={`quests-${audience?.age ?? "all"}`} locale={locale} age={audience?.age} accent={accent} />}
+            {showQuests && index === 1 && <QuestCatalogEntry key={`quests-${audience?.age ?? "all"}`} locale={locale} age={audience?.age} gender={audience?.gender} accent={accent} />}
           </Fragment>
         ))}
-        {visiblePrograms.length < 2 && <QuestCatalogEntry key={`quests-${audience?.age ?? "all"}`} locale={locale} age={audience?.age} accent={accent} />}
-        {visiblePrograms.length === 0 && (
-          <div className="sm:col-span-2 text-center py-12 text-[var(--color-ink-soft)] text-sm">
-            {dict.catalog.labels.noPrograms}
+        {showQuests && visiblePrograms.length < 2 && <QuestCatalogEntry key={`quests-${audience?.age ?? "all"}`} locale={locale} age={audience?.age} gender={audience?.gender} accent={accent} />}
+        {!browsing && !showQuests && visiblePrograms.length === 0 && (
+          <div className={s.empty}>
+            <h2>{locale === "he" ? "לא נמצאו תוכניות מתאימות" : "Таких программ в подборке нет"}</h2>
+            <p>{locale === "he" ? "אפשר לשנות את הבחירה או לכתוב לנו ונחשוב יחד על רעיון לחגיגה." : "Попробуйте изменить условия или расскажите нам о празднике в WhatsApp."}</p>
+            <button type="button" className={a.primary} onClick={() => changeQuery(emptyCatalog)}>
+              {locale === "he" ? "איפוס הסינון" : "Сбросить фильтры"}
+            </button>
+            <a href={whatsappLink([getWhatsAppMessages(locale).default, audienceMessageValue(locale, audience), ...catalogPreferences(query, locale)].filter(Boolean).join("\n"))}
+              target="_blank" rel="noreferrer">{dict.common.writeWhatsapp}</a>
           </div>
         )}
       </div>
 
+      {visiblePrograms.length > 0 && (
+        <div className={s.morePrograms}>
+          {remaining > 0 && (
+            <>
+              <button type="button" aria-controls="program-list" className={a.primary} onClick={() => setTileLimit(n => n + pageSize)}>
+                <Plus aria-hidden size={19} />{locale === "he" ? "עוד תוכניות" : "Показать ещё"}
+              </button>
+              {remaining > pageSize && <button type="button" aria-controls="program-list" onClick={() => setTileLimit(programs.length + 1)}>
+                {locale === "he" ? `הצגת כל התוכניות (${visiblePrograms.length})` : `Показать все (${visiblePrograms.length})`}
+              </button>}
+            </>
+          )}
+          {visiblePrograms.length > 3 && <a href="#selection"><ArrowUp aria-hidden size={17} />{locale === "he" ? "לחזרה לסינון" : "К фильтрам"}</a>}
+        </div>
+      )}
+      <noscript>
+        <ul>{visiblePrograms.map(program => <li key={program.id}>
+          <a href={`/${locale}/programs/${program.id}`}>{program.title} · {formatProgramPriceLabel(program.id, program.priceFrom, locale)}</a>
+        </li>)}</ul>
+      </noscript>
       {modalRoot &&
         createPortal(
-          <AnimatePresence>
-            {selectedProgram && (
-              <ProgramModal
-                key="program-modal"
-                program={selectedProgram}
-                locale={locale}
-                accent={accent}
-                segment={segment}
-                heroes={heroes}
-                audience={audience}
-                position={selectedPosition}
-                total={visiblePrograms.length}
-                canGoPrevious={canGoPrevious}
-                canGoNext={canGoNext}
-                slideDirection={slideDirection}
-                onNavigate={navigateProgram}
-                onClose={closeProgram}
-              />
-            )}
-          </AnimatePresence>,
+          <MotionConfig skipAnimations={!allowMotion}>
+            <AnimatePresence>
+              {selectedProgram && (
+                <ProgramModal
+                  key="program-modal"
+                  query={query}
+                  program={selectedProgram}
+                  locale={locale}
+                  accent={accent}
+                  segment={segment}
+                  heroes={heroes}
+                  audience={audience}
+                  position={selectedPosition}
+                  total={visiblePrograms.length}
+                  canGoPrevious={canGoPrevious}
+                  canGoNext={canGoNext}
+                  slideDirection={slideDirection}
+                  onNavigate={navigateProgram}
+                  onClose={closeProgram}
+                />
+              )}
+            </AnimatePresence>
+          </MotionConfig>,
           modalRoot,
         )}
     </section>
@@ -484,6 +338,8 @@ function ProgramCard({
   accent,
   segment,
   audience,
+  priorityCover,
+  selectedHero,
   onOpen,
 }: {
   program: Program;
@@ -491,120 +347,21 @@ function ProgramCard({
   accent: string;
   segment: SegmentId;
   audience?: AudienceContext;
+  priorityCover: boolean;
+  selectedHero?: Hero;
   onOpen: () => void;
 }) {
-  const dict = getDictionary(locale);
-  const indoorOnly = program.locations.length === 1 && program.locations[0] === "indoor";
   const cover = getProgramCover(program, segment, audience);
-  const priceParts = programPriceDisplayParts(program.id, program.priceFrom, locale);
-  const isVipProgram = program.id === "mishanya";
 
   return (
     <button
-      onClick={onOpen}
-      className={`group text-start rounded-[28px] bg-white overflow-hidden shadow-[0_16px_40px_rgba(15,15,20,0.06)] transition hover:-translate-y-0.5 hover:shadow-[0_24px_60px_rgba(15,15,20,0.12)] focus:outline-none focus:ring-2 ${isVipProgram ? "vip-program-card" : ""}`}
+      onClick={onOpen} type="button" aria-haspopup="dialog"
+      className={`${a.event} ${s.card}`}
       style={{ ['--tw-ring-color' as never]: accent }}
     >
-      {/* Cover */}
-      <div
-        className="relative aspect-[4/3] flex items-center justify-center overflow-hidden"
-        style={
-          cover
-            ? { background: "white" }
-            : { background: "linear-gradient(135deg, rgba(255,255,255,0.92), rgba(244,242,238,0.78))" }
-        }
-      >
-        {!cover && (
-          <>
-            <div
-              aria-hidden
-              className="absolute inset-0 opacity-60 pointer-events-none"
-              style={{
-                background: "radial-gradient(circle at 50% 55%, rgba(255,255,255,0.82), transparent 65%)",
-              }}
-            />
-            <span aria-hidden className="absolute top-5 left-6 text-[var(--color-ink)]/30 text-sm">✦</span>
-            <span aria-hidden className="absolute bottom-6 right-8 text-white/60 text-xs">●</span>
-            <span aria-hidden className="absolute top-8 right-10 text-white/40 text-xs">●</span>
-          </>
-        )}
-
-        {cover ? (
-          /* eslint-disable-next-line @next/next/no-img-element */
-          <img
-            src={cover}
-            alt={program.title}
-            className="relative z-10 w-full h-full object-cover"
-            style={{ objectPosition: "center 30%" }}
-          />
-        ) : (
-          <span className="relative z-10 text-7xl" style={{ filter: "drop-shadow(0 10px 28px rgba(15,15,20,0.12))" }}>
-            {program.emoji}
-          </span>
-        )}
-
-        {program.ruOnly && (
-          <span className="absolute top-3 right-3 rounded-full bg-white/85 backdrop-blur px-2.5 py-1 text-[10px] font-medium text-[var(--color-ink-soft)] shadow-sm">
-            {dict.catalog.labels.ruOnlyBadge}
-          </span>
-        )}
-      </div>
-
-      {/* Body */}
-      <div className="p-5 text-center">
-        <h2 className="text-xl font-bold tracking-tight"><BidiText locale={locale}>{program.title}</BidiText></h2>
-        {program.tagline && (
-          <p className="mt-0.5 text-xs text-[var(--color-ink-soft)] line-clamp-2">
-            <BidiText locale={locale}>{program.tagline}</BidiText>
-          </p>
-        )}
-
-        {indoorOnly && (
-          <div
-            className="mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold"
-            style={{ background: `${accent}14`, color: "var(--color-ink)" }}
-          >
-            <MapPin className="h-3.5 w-3.5" strokeWidth={2.4} />
-            {dict.catalog.labels.indoorOnly}
-          </div>
-        )}
-
-        <ProgramDiscount program={program} locale={locale} />
-        <div className="mt-2 flex items-center justify-center flex-wrap gap-x-2 gap-y-1.5">
-          {/* Price pill */}
-          <div className="apple-glass inline-flex items-baseline rounded-full px-3 py-1.5 text-sm font-bold text-[var(--color-ink)]" dir={locale === "he" ? undefined : "ltr"}>
-            {locale === "he" ? (
-              <>
-                {priceParts.prefix && <span>{priceParts.prefix}</span>}
-                <bdi dir="ltr" className="whitespace-nowrap">
-                  {priceParts.price}
-                </bdi>
-              </>
-            ) : (
-              programPriceLabel(program, locale)
-            )}
-          </div>
-
-          <span className="inline-flex items-center gap-1 text-xs text-[var(--color-ink-soft)]">
-            <Clock className="w-3.5 h-3.5" strokeWidth={2.2} />
-            <BidiText locale={locale}>{program.durationLabel}</BidiText>
-          </span>
-
-          <span className="inline-flex items-center gap-1 text-xs text-[var(--color-ink-soft)]">
-            <Users className="w-3.5 h-3.5" strokeWidth={2.2} />
-            <BidiText locale={locale}>{program.maxKids === null ? dict.catalog.labels.unlimitedKids : dict.catalog.labels.upToKids(program.maxKids)}</BidiText>
-          </span>
-        </div>
-
-        <div
-          className="apple-glass-strong mt-4 inline-flex w-full items-center justify-center gap-1 rounded-full py-2.5 text-sm font-semibold text-[var(--color-ink)] transition group-hover:bg-white"
-        >
-          {dict.catalog.labels.details}
-          <span className={`transition ${locale === "he" ? "group-hover:-translate-x-0.5" : "group-hover:translate-x-0.5"}`}>
-            {dict.catalog.labels.detailsArrow}
-          </span>
-        </div>
-      </div>
+      <ProgramSummary locale={locale} program={program} cover={cover} priority={priorityCover}
+        hero={selectedHero} featured={selectedHero ? heroProgramRank(program, selectedHero.id) === 0 : false}
+        sizes="(min-width: 1350px) 295px, (min-width: 1100px) 22vw, (min-width: 760px) 30vw, (min-width: 360px) 45vw, 91vw" />
     </button>
   );
 }
@@ -612,6 +369,7 @@ function ProgramCard({
 // ---------- ProgramModal ----------
 
 function ProgramModal({
+  query,
   program,
   locale,
   accent,
@@ -626,6 +384,7 @@ function ProgramModal({
   onNavigate,
   onClose,
 }: {
+  query: CatalogQuery;
   program: Program;
   locale: Locale;
   accent: string;
@@ -648,6 +407,45 @@ function ProgramModal({
   const closeTrackingCleanupRef = useRef<(() => void) | null>(null);
   const pullCloseTimeoutRef = useRef<number | null>(null);
   const modalY = useMotionValue(0);
+  const wrapper = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const previous = document.activeElement;
+    closeButton.current?.focus({ preventScroll: true });
+    function keepFocus(event: KeyboardEvent) {
+      if (event.key !== "Tab" || !wrapper.current) return;
+      const controls = Array.from(wrapper.current.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), summary, [tabindex="0"]',
+      )).filter(element => element.getClientRects().length);
+      const index = controls.findIndex(element => element === document.activeElement);
+      if (index < 0 || (event.shiftKey ? index === 0 : index === controls.length - 1)) {
+        event.preventDefault();
+        controls[event.shiftKey ? controls.length - 1 : 0]?.focus({ preventScroll: true });
+      }
+    }
+    document.addEventListener("keydown", keepFocus);
+    return () => {
+      document.removeEventListener("keydown", keepFocus);
+      if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
+    };
+  }, []);
+  useEffect(() => {
+    if (!scroller.current) return;
+    scroller.current.scrollTop = 0;
+    const jump = new URLSearchParams(window.location.search).get("pick");
+    if (!jump || !["costume", "mascot", "addons"].includes(jump)) return;
+    const frame = window.requestAnimationFrame(() => {
+      const target = scroller.current?.querySelector<HTMLElement>(`[data-choice="${jump}"]`);
+      if (!target) return;
+      const toggle = target.querySelector<HTMLButtonElement>("button[aria-expanded]");
+      if (toggle?.getAttribute("aria-expanded") === "false") toggle.click();
+      (toggle ?? target).focus({ preventScroll: true });
+      target.scrollIntoView({ block: "start", behavior: "instant" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [program.id]);
   const [selectedHeroByProgram, setSelectedHeroByProgram] = useState<Record<string, Record<number, Hero>>>({});
   const [selectedAddonIdsByProgram, setSelectedAddonIdsByProgram] = useState<Record<string, string[]>>({});
   const recommendedAddons =
@@ -655,7 +453,18 @@ function ProgramModal({
       ?.map((id) => addons.find((addon) => addon.id === id))
       .filter((addon): addon is AddonItem => Boolean(addon)) ?? [];
   const cover = getProgramCover(program, segment, audience);
-  const selectedHeroBySlot = selectedHeroByProgram[program.id] ?? {};
+  const slotOptions = useMemo(() => program.heroSlots.map(slot => {
+    const options = heroesForSlot(slot, heroes, segment, audience, query.spoken);
+    return withCoverHeroFirst(options, cover, slot.kind);
+  }), [program, heroes, segment, audience, query.spoken, cover]);
+  const preset: Record<number, Hero> = {};
+  if (query.hero) {
+    for (const [i, choices] of slotOptions.entries()) {
+      const match = choices.find(h => h.id === query.hero);
+      if (match) { preset[i] = match; break; }
+    }
+  }
+  const selectedHeroBySlot = selectedHeroByProgram[program.id] ?? preset;
   const selectedAddonIds = selectedAddonIdsByProgram[program.id] ?? [];
   const selectedHeroChoices = program.heroSlots
     .map((slot, slotIdx) => {
@@ -668,6 +477,7 @@ function ProgramModal({
     program.priceFrom + selectedAddons.reduce((sum, addon) => sum + addon.priceFrom, 0);
   const hasCustomChoice = selectedHeroChoices.length > 0 || selectedAddons.length > 0;
   const indoorOnly = program.locations.length === 1 && program.locations[0] === "indoor";
+  const startingPrice = hasStartingPrice(program.id, selectedAddons.length);
   const orderMessage = waMessages.programOrder({
     programId: program.id,
     programName: program.title,
@@ -679,16 +489,11 @@ function ProgramModal({
     addons: selectedAddons.map((addon) => addon.name),
     totalPriceFrom,
     audienceLabel: audienceMessageValue(locale, audience),
+    details: catalogPreferences(query, locale),
   });
-  const ctaPriceParts = programPriceCtaParts(program, totalPriceFrom, locale);
+  const ctaPriceParts = programPriceCtaParts(program, totalPriceFrom, locale, selectedAddons.length);
   const ctaPriceLabel = `${ctaPriceParts.prefix}${ctaPriceParts.price}`;
   const ctaLabel = dict.catalog.labels.writeAboutProgram(program.title, ctaPriceLabel);
-  const ctaTextPrefix =
-    locale === "he" && ctaLabel.endsWith(ctaPriceLabel)
-      ? `${ctaLabel.slice(0, -ctaPriceLabel.length)}${ctaPriceParts.prefix}`
-      : null;
-  const mood = PROGRAM_MOODS[program.id];
-  const isVipProgram = program.id === "mishanya";
 
   useEffect(() => {
     return () => {
@@ -700,11 +505,13 @@ function ProgramModal({
   const closeThreshold = () => window.innerHeight * 0.15;
 
   const settlePull = () => {
+    if (!motionAllowed()) return modalY.set(0);
     animate(modalY, 0, { type: "spring", stiffness: 420, damping: 34, mass: 0.8 });
   };
 
   const closeWithPull = () => {
     if (pullCloseTimeoutRef.current !== null) return;
+    if (!motionAllowed()) return onClose();
     animate(modalY, window.innerHeight, { duration: 0.24, ease: APPLE_EASE });
     pullCloseTimeoutRef.current = window.setTimeout(onClose, 180);
   };
@@ -773,7 +580,7 @@ function ProgramModal({
     const isCloseHandle = !!targetElement.closest("[data-close-drag-handle]");
     const isTopDragZone = y - container.getBoundingClientRect().top <= 96;
     const isAtScrollTop = container.scrollTop <= 2;
-    if (targetElement.closest("a")) return;
+    if (targetElement.closest("a, input, [data-sheet-tools]")) return;
     if (targetElement.closest("button") && !isCloseHandle) return;
     swipeStartRef.current = { x, y, canClose: isCloseHandle || isTopDragZone || isAtScrollTop };
   };
@@ -836,7 +643,8 @@ function ProgramModal({
 
   return (
     <motion.div
-      className="fixed inset-0 z-50 modal-backdrop bg-black/40 sm:flex sm:items-center sm:justify-center sm:p-6"
+      ref={wrapper} role="dialog" aria-modal="true" aria-label={dict.catalog.labels.modalAria(program.title)}
+      className={[a.feature, s.backdrop, "fixed inset-0 z-50 modal-backdrop sm:flex sm:items-center sm:justify-center sm:p-6"].join(" ")}
       onClick={onClose}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
@@ -844,10 +652,8 @@ function ProgramModal({
       transition={{ duration: 0.2, ease: APPLE_EASE }}
     >
       <motion.div
-        role="dialog"
-        aria-modal="true"
-        aria-label={dict.catalog.labels.modalAria(program.title)}
-        className={`relative w-full sm:max-w-2xl bg-white sm:rounded-3xl shadow-2xl h-[100dvh] sm:h-auto sm:max-h-[95vh] overflow-y-auto overflow-x-hidden overscroll-y-contain ${isVipProgram ? "vip-program-card vip-program-modal" : ""}`}
+        ref={scroller}
+        className={`${s.scroller} relative w-full sm:max-w-2xl bg-white sm:rounded-3xl shadow-2xl h-[100dvh] sm:h-auto sm:max-h-[95vh] overflow-y-auto overflow-x-hidden overscroll-y-contain`}
         onClick={(e) => e.stopPropagation()}
         onPointerDown={rememberSwipeStart}
         onPointerMove={handleSwipeMove}
@@ -864,10 +670,32 @@ function ProgramModal({
         transition={{ duration: 0.32, ease: APPLE_EASE }}
         style={{ y: modalY }}
       >
-        <AnimatePresence mode="sync" initial={false} custom={slideDirection}>
+        <div className={s.sheetBar} data-sheet-tools="">
+          {total > 1 && (
+            <div className={s.arrows}>
+              <button type="button" aria-label={dict.catalog.labels.previous} disabled={!canGoPrevious}
+                onClick={() => onNavigate(-1)} className={s.arrow}>
+                {locale === "he" ? <ChevronRight aria-hidden /> : <ChevronLeft aria-hidden />}
+              </button>
+              <button type="button" aria-label={dict.catalog.labels.next} disabled={!canGoNext}
+                onClick={() => onNavigate(1)} className={s.arrow}>
+                {locale === "he" ? <ChevronLeft aria-hidden /> : <ChevronRight aria-hidden />}
+              </button>
+            </div>
+          )}
+          <div className={s.grip} data-close-drag-handle
+            onPointerDown={event => startCloseTracking(event.clientY)}>
+            <span>{program.title}</span>
+            {total > 1 && position !== undefined && <small dir="ltr">{position} / {total}</small>}
+          </div>
+          <button ref={closeButton} type="button" onClick={onClose} aria-label={dict.catalog.labels.close} className={s.arrow}>
+            <X aria-hidden />
+          </button>
+        </div>
+        <AnimatePresence mode="popLayout" initial={false} custom={locale === "he" ? -slideDirection : slideDirection}>
           <motion.div
             key={program.id}
-            custom={slideDirection}
+            custom={locale === "he" ? -slideDirection : slideDirection}
             variants={{
               enter: (dir: number) => ({ x: dir > 0 ? "100%" : "-100%", opacity: 0 }),
               center: { x: 0, opacity: 1 },
@@ -899,11 +727,11 @@ function ProgramModal({
                 else if (offset > 0 && canGoPrevious) onNavigate(-1);
               }
             }}
-            style={{ touchAction: "pan-y" }}
+            style={{ touchAction: "pan-y pinch-zoom" }}
           >
         {/* Cover */}
         <div
-          className="relative h-48 sm:h-64 flex items-center justify-center rounded-t-3xl overflow-hidden"
+          className="relative h-48 sm:h-64 flex items-center justify-center overflow-hidden"
           style={
             cover
               ? { background: "white" }
@@ -911,10 +739,12 @@ function ProgramModal({
           }
         >
           {cover ? (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img
+            <ProgramCoverImage
               src={cover}
               alt={program.title}
+              sizes="(min-width: 720px) 672px, (min-width: 640px) calc(100vw - 48px), 100vw"
+              wide="always"
+              priority
               className="w-full h-full object-cover"
               style={{ objectPosition: "center 30%" }}
             />
@@ -923,25 +753,28 @@ function ProgramModal({
               {program.emoji}
             </span>
           )}
-          <ProgramMoodLayer mood={mood} label={dict.catalog.moods[program.id]} />
+
         </div>
 
-        <div className="p-5 pb-28 sm:p-7 sm:pb-7">
-          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-center">
+        <div className={s.body}>
+          {query.hero && (selectedHeroChoices.some(c => c.hero.id === query.hero) || fixedProgramHero[program.id] === query.hero) && (
+            <div className={s.cast}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img width="44" height="50" src={`/album/characters/${query.hero}-216.webp`} alt="" />
+              <span>{heroes.find(hero => hero.id === query.hero)?.name}</span>
+              <Check size={17} aria-hidden />
+            </div>
+          )}
+          <h2 aria-live="polite" className={s.programName}>
             <BidiText locale={locale}>{program.title}</BidiText>
           </h2>
           {program.tagline && (
-            <p className="mt-1 text-sm text-[var(--color-ink-soft)] text-center">
+            <p className="mt-1 text-base text-[var(--color-ink-soft)]">
               <BidiText locale={locale}>{program.tagline}</BidiText>
             </p>
           )}
-          {total > 1 && position !== undefined && (
-            <p className="mt-2 text-center text-xs font-medium tabular-nums text-[var(--color-ink-soft)]">
-              {position} / {total}
-            </p>
-          )}
           {(program.ruOnly || indoorOnly) && (
-            <div className="mt-2 space-y-1 text-center text-xs font-semibold text-amber-600">
+            <div className={s.notice}>
               {program.ruOnly && <p>{dict.catalog.labels.ruOnlyNotice}</p>}
               {indoorOnly && <p>{dict.catalog.labels.indoorNotice}</p>}
             </div>
@@ -969,49 +802,17 @@ function ProgramModal({
             </div>
           )}
 
-          {/* Glass price tile */}
-          <div
-            className="mt-2 mx-auto w-[85%] rounded-2xl p-4 text-center relative overflow-hidden liquid-glass"
-          >
-            {/* refraction highlights */}
-            <span
-              aria-hidden
-              className="absolute -top-12 -left-10 w-32 h-32 rounded-full opacity-50 blur-2xl"
-              style={{ background: "white" }}
-            />
-            <span
-              aria-hidden
-              className="absolute -bottom-16 -right-10 w-40 h-40 rounded-full opacity-30 blur-3xl"
-              style={{ background: "rgba(226,223,218,0.72)" }}
-            />
-            <div className="relative text-[var(--color-ink)]">
-              <div className="text-xs uppercase tracking-wider opacity-90 font-medium">
-                {hasStartingPrice(program.id) ? dict.catalog.labels.priceFrom : dict.catalog.labels.price}
-              </div>
+          <div className={s.pricePanel}>
+            <div>
+              <strong>{startingPrice ? dict.catalog.labels.priceFrom : dict.catalog.labels.price}</strong>
               <ProgramDiscount program={program} locale={locale} totalPrice={totalPriceFrom} />
-              <div className="mt-1 flex min-h-[40px] items-center justify-center text-3xl font-bold tracking-tight tabular-nums sm:min-h-[48px] sm:text-4xl" dir="ltr">
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.span
-                    key={totalPriceFrom}
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    transition={{ duration: 0.16, ease: APPLE_EASE }}
-                  >
-                    {formatPrice(totalPriceFrom, locale)}
-                  </motion.span>
-                </AnimatePresence>
-              </div>
-              <p className="mx-auto mt-2 max-w-[320px] text-xs font-medium leading-snug text-[var(--color-muted)]">
-                {dict.catalog.labels.priceCityNote}
-              </p>
-              <Banknote className="w-5 h-5 mx-auto mt-1 opacity-90" strokeWidth={2.2} />
+              <p>{dict.catalog.labels.priceCityNote}</p>
             </div>
+            <bdi dir="ltr">{formatPrice(totalPriceFrom, locale)}</bdi>
           </div>
 
-          {/* Includes - iOS list style */}
           <div className="mt-7">
-            <h3 className="text-base font-semibold mb-3 px-1">{dict.catalog.labels.includes}</h3>
+            <h3 className="text-xl font-black mb-3 px-1">{dict.catalog.labels.includes}</h3>
             {program.includesHighlight && (
               <div
                 className="apple-glass mb-3 rounded-2xl px-4 py-3 text-[15px] font-semibold"
@@ -1065,48 +866,21 @@ function ProgramModal({
           {/* Hero slots */}
           {program.heroSlots.map((slot, slotIdx) => {
             const defaultOpen = slot.kind === "mascot" || slotIdx === 0;
-            const hasSlotOnlyHeroIds = Boolean(slot.onlyHeroIds?.length);
-            const useUniversalHeroPool =
-              segment === "all" && !audience?.gender && !slot.onlyHeroIds?.length;
-            const girlHeroIds = useUniversalHeroPool ? null : girlHeroIdsForSlot(audience, slot.kind);
-            const priorityHeroIds = slot.priorityHeroIds ?? [];
-            const includedHeroIds = girlHeroIds ? [] : slot.includedHeroIds;
-            const explicitHeroIds = new Set([
-              ...(includedHeroIds ?? []),
-              ...(slot.onlyHeroIds ?? []),
-            ]);
-            const onlyHeroIds = hasSlotOnlyHeroIds ? slot.onlyHeroIds : girlHeroIds ?? slot.onlyHeroIds;
-            const orderedHeroIds = hasSlotOnlyHeroIds
-              ? [...priorityHeroIds, ...(slot.orderedHeroIds ?? []), ...(girlHeroIds ?? [])]
-              : [...priorityHeroIds, ...(girlHeroIds ?? []), ...(slot.orderedHeroIds ?? [])];
-            const excludedHeroIds = new Set(
-              girlHeroIds || useUniversalHeroPool ? [] : slot.excludedHeroIds ?? [],
-            );
-            const slotHeroes = sortHeroes(
-              filterHeroes(
-                heroes.filter((h) => (h.kind === slot.kind || explicitHeroIds.has(h.id)) && !excludedHeroIds.has(h.id)),
-                segment,
-                null,
-                includedHeroIds,
-                audience,
-                onlyHeroIds,
-              ),
-              segment,
-              orderedHeroIds,
-            );
+            const slotHeroes = slotOptions[slotIdx];
             if (slotHeroes.length === 0) return null;
             return (
               <HeroSlotPanel
+                preview={slotPreviewSize(slot)}
                 key={`${program.id}-${slotIdx}`}
                 locale={locale}
+                kind={slot.kind}
                 label={slot.label}
                 heroes={slotHeroes}
-                accent={accent}
                 defaultOpen={defaultOpen}
                 selectedHeroId={selectedHeroBySlot[slotIdx]?.id ?? null}
                 onSelectHero={(hero) => {
                   setSelectedHeroByProgram((current) => {
-                    const programHeroes = current[program.id] ?? {};
+                    const programHeroes = current[program.id] ?? preset;
                     if (programHeroes[slotIdx]?.id === hero.id) {
                       const next = { ...programHeroes };
                       delete next[slotIdx];
@@ -1171,135 +945,22 @@ function ProgramModal({
             />
           )}
 
-          <a
-            href={whatsappLink(orderMessage)}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={ctaLabel}
-            className="mt-7 inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--color-whatsapp)] px-5 py-4 text-center text-base font-semibold leading-tight text-white shadow-lg transition active:scale-[0.98]"
-          >
-            <MessageCircle className="h-5 w-5 shrink-0" strokeWidth={2.5} />
-            {ctaTextPrefix ? (
-              <>
-                <span>{ctaTextPrefix}</span>
-                <bdi dir="ltr" className="whitespace-nowrap">
-                  {ctaPriceParts.price}
-                </bdi>
-              </>
-            ) : (
-              <BidiText locale={locale}>{ctaLabel}</BidiText>
-            )}
-          </a>
         </div>
           </motion.div>
         </AnimatePresence>
+        <div className={s.dock}>
+          <a href={whatsappLink(orderMessage)} target="_blank" rel="noopener noreferrer" aria-label={ctaLabel}>
+            <WhatsAppIcon size={23} />
+            <span>{locale === "he" ? "בירור בוואטסאפ" : "Написать в WhatsApp"}</span>
+            <span className={s.amount}>
+              {startingPrice ? (locale === "he" ? "החל מ־" : "от ") : ""}
+              <bdi dir="ltr">{ctaPriceParts.price}</bdi>
+            </span>
+          </a>
+        </div>
       </motion.div>
 
-      {/* Sticky drag handle - always visible at top, swipe down to close */}
-      <div
-        data-close-drag-handle
-        role="button"
-        tabIndex={0}
-        aria-label={dict.catalog.labels.close}
-        className="fixed left-1/2 top-2 z-[70] flex h-10 w-28 -translate-x-1/2 cursor-grab items-start justify-center rounded-full pt-2 active:cursor-grabbing"
-        style={{ touchAction: "none" }}
-        onClick={(event) => {
-          event.stopPropagation();
-          onClose();
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") onClose();
-        }}
-        onPointerDown={(event) => startCloseTracking(event.clientY)}
-        onMouseDown={(event) => startCloseTracking(event.clientY)}
-        onTouchStart={(event) => {
-          const touch = event.touches[0];
-          if (touch) startCloseTracking(touch.clientY);
-        }}
-      >
-        <span className="h-1.5 w-12 rounded-full bg-black/30 shadow-sm" />
-      </div>
-
-      {/* Sticky close button */}
-      <button
-        onClick={onClose}
-        aria-label={dict.catalog.labels.close}
-        className="fixed top-3 end-3 z-[70] w-10 h-10 rounded-full bg-white/95 hover:bg-white flex items-center justify-center shadow-md backdrop-blur transition"
-      >
-        <X className="w-5 h-5" />
-      </button>
-
-      {/* Floating navigation arrows - vertically centered on cover area, stay visible on scroll */}
-      {total > 1 && (
-        <div className="pointer-events-none fixed left-0 right-0 z-[60] flex items-center justify-between px-2 sm:px-5 top-[120px] sm:top-1/2 sm:-translate-y-1/2">
-          <button
-            type="button"
-            aria-label={dict.catalog.labels.previous}
-            disabled={!canGoPrevious}
-            onClick={(e) => {
-              e.stopPropagation();
-              onNavigate(-1);
-            }}
-            className="pointer-events-auto flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-full bg-white/95 text-[var(--color-ink)] shadow-[0_10px_30px_rgba(0,0,0,0.25)] backdrop-blur transition active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed"
-            title={dict.catalog.labels.previous}
-          >
-            {locale === "he" ? (
-              <ChevronRight className="h-7 w-7 sm:h-8 sm:w-8" strokeWidth={2.6} />
-            ) : (
-              <ChevronLeft className="h-7 w-7 sm:h-8 sm:w-8" strokeWidth={2.6} />
-            )}
-          </button>
-          <button
-            type="button"
-            aria-label={dict.catalog.labels.next}
-            disabled={!canGoNext}
-            onClick={(e) => {
-              e.stopPropagation();
-              onNavigate(1);
-            }}
-            className="pointer-events-auto flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-full bg-white/95 text-[var(--color-ink)] shadow-[0_10px_30px_rgba(0,0,0,0.25)] backdrop-blur transition active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed"
-            title={dict.catalog.labels.next}
-          >
-            {locale === "he" ? (
-              <ChevronLeft className="h-7 w-7 sm:h-8 sm:w-8" strokeWidth={2.6} />
-            ) : (
-              <ChevronRight className="h-7 w-7 sm:h-8 sm:w-8" strokeWidth={2.6} />
-            )}
-          </button>
-        </div>
-      )}
     </motion.div>
-  );
-}
-
-function ProgramMoodLayer({ mood, label }: { mood?: ProgramMoodConfig; label?: string }) {
-  if (!mood) return null;
-
-  return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-      <div
-        className="absolute inset-0"
-        style={{
-          background: `linear-gradient(180deg, transparent 42%, ${mood.tint} 100%)`,
-        }}
-      />
-      <span
-        className="absolute -left-8 bottom-6 h-24 w-24 rounded-full blur-2xl"
-        style={{ background: mood.glow }}
-      />
-      <span
-        className="absolute -right-8 top-8 h-20 w-20 rounded-full blur-2xl"
-        style={{ background: mood.tint }}
-      />
-      <div className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-[11px] font-black text-[var(--color-ink)] shadow-sm backdrop-blur">
-        {mood.marks.map((mark, index) => (
-          <span key={`${mark}-${index}`} style={{ color: mood.accent }}>
-            {mark}
-          </span>
-        ))}
-        {label && <span>{label}</span>}
-      </div>
-    </div>
   );
 }
 
@@ -1319,7 +980,7 @@ function RecommendedAddonsPanel({
   const dict = getDictionary(locale);
 
   return (
-    <div className="apple-glass mt-6 rounded-3xl p-4">
+    <div className="apple-glass mt-6 rounded-3xl p-4" data-choice="addons" tabIndex={-1}>
       <div className="flex items-start gap-3">
         <div className="apple-glass-strong flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-lg font-semibold text-[var(--color-ink)]">
           +
@@ -1368,12 +1029,12 @@ function RecommendedAddonsPanel({
               {addon.icon ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={addon.icon}
-                  alt={addon.name}
+                  src={`/album/characters/extra-${addon.id}.webp`}
+                  alt="" loading="lazy" decoding="async"
                   className="h-full w-full object-contain"
                 />
               ) : (
-                <span className="text-4xl">{addon.emoji}</span>
+                <span className="text-4xl" aria-hidden>{addon.emoji}</span>
               )}
             </div>
             <div className="mt-2 min-h-[34px] text-[13px] font-bold leading-tight text-[var(--color-ink)]">
@@ -1408,7 +1069,7 @@ function ProgramChoiceSummary({
   totalPriceFrom: number;
 }) {
   const dict = getDictionary(locale);
-  const priceParts = programPriceDisplayParts(programId, totalPriceFrom, locale);
+  const priceParts = programPriceDisplayParts(programId, totalPriceFrom, locale, addons.length);
 
   return (
     <motion.div
@@ -1460,7 +1121,7 @@ function ProgramChoiceSummary({
                   </bdi>
                 </>
               ) : (
-                formatProgramPriceLabel(programId, totalPriceFrom, locale)
+                formatProgramPriceLabel(programId, totalPriceFrom, locale, addons.length)
               )}
             </motion.span>
           </AnimatePresence>
@@ -1491,7 +1152,7 @@ function SummaryRow({ locale, label, value }: { locale: Locale; label: string; v
 
 function Stat({ locale, icon, value, label }: { locale: Locale; icon: React.ReactNode; value: string; label: string }) {
   return (
-    <div className="apple-glass rounded-2xl p-3 text-center">
+    <div className={s.stat}>
       <div className="flex justify-center text-[var(--color-ink-soft)]">{icon}</div>
       <div className="mt-1.5 text-sm font-semibold leading-tight"><BidiText locale={locale}>{value}</BidiText></div>
       {label && <div className="mt-0.5 text-[11px] text-[var(--color-ink-soft)]"><BidiText locale={locale}>{label}</BidiText></div>}
@@ -1500,114 +1161,85 @@ function Stat({ locale, icon, value, label }: { locale: Locale; icon: React.Reac
 }
 
 function HeroSlotPanel({
-  locale,
-  label,
-  heroes,
-  accent,
-  defaultOpen,
-  selectedHeroId,
-  onSelectHero,
+  locale, kind, label, heroes, preview, defaultOpen, selectedHeroId, onSelectHero,
 }: {
   locale: Locale;
+  preview: number;
+  kind: HeroSlot["kind"];
   label: string;
   heroes: Hero[];
-  accent: string;
   defaultOpen: boolean;
   selectedHeroId: string | null;
   onSelectHero: (hero: Hero) => void;
 }) {
   const [open, setOpen] = useState(defaultOpen);
-  const dict = getDictionary(locale);
-  const selectedHero = heroes.find((hero) => hero.id === selectedHeroId);
+  const [expanded, setExpanded] = useState(false);
+  const [filter, setFilter] = useState("");
+  const head = useRef<HTMLButtonElement>(null);
+  const he = locale === "he";
+  const labels = getDictionary(locale).catalog.labels;
+  const selected = heroes.find(hero => hero.id === selectedHeroId);
+  const otherNames = useMemo(() => new Map(getLocalizedHeroes(he ? "ru" : "he")
+    .map(h => [h.id, h.name])), [he]);
+  const term = searchKey(filter);
+  const visible = findSlotHeroes(heroes, selected, term, otherNames, expanded ? heroes.length : preview);
+  const choices = useResultMotion(visible.map(hero => hero.id).join(" "));
+  const placeholder = kind === "costume"
+    ? (he ? "חיפוש תחפושת" : "Найти костюм") : (he ? "חיפוש בובת ענק" : "Найти ростовую куклу");
+
   return (
-    <div className="mt-6 border border-[var(--color-line)] rounded-2xl overflow-hidden">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="w-full flex items-center justify-between px-4 py-3.5 text-start bg-white hover:bg-zinc-50"
-      >
-        <span className="text-[15px] font-semibold"><BidiText locale={locale}>{label}</BidiText></span>
-        <div className="flex items-center gap-2">
-          <span
-            className="max-w-[150px] truncate text-xs font-bold"
-            style={selectedHero ? { color: accent } : undefined}
-          >
-            <BidiText locale={locale}>{selectedHero?.name ?? dict.catalog.labels.variants(heroes.length)}</BidiText>
-          </span>
-          <ChevronDown
-            className={`w-5 h-5 text-[var(--color-ink-soft)] transition-transform ${
-              open ? "rotate-180" : ""
-            }`}
-          />
-        </div>
+    <div className={s.choice} data-choice={kind}>
+      <button ref={head} type="button" className={s.choiceHead} onClick={() => setOpen(v => !v)} aria-expanded={open}>
+        <strong><BidiText locale={locale}>{label}</BidiText></strong>
+        <span aria-live="polite">
+          <BidiText locale={locale}>{selected?.name ?? labels.variants(heroes.length)}</BidiText>
+        </span>
+        <ChevronDown aria-hidden />
       </button>
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            className="grid grid-cols-3 sm:grid-cols-5 gap-2 p-3 bg-zinc-50/60"
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.16, ease: [0.32, 0.72, 0, 1] }}
-          >
-            {heroes.map((h) => {
-              const selected = selectedHeroId === h.id;
-              return (
-              <button
-                key={h.id}
-                type="button"
-                onClick={() => onSelectHero(h)}
-                aria-pressed={selected}
-                className="relative rounded-xl border bg-white px-1.5 pb-2 pt-1 text-center transition-[box-shadow,transform] hover:shadow-md active:scale-[0.98] focus:outline-none focus-visible:ring-2"
-                style={{
-                  borderColor: selected ? accent : "transparent",
-                  boxShadow: selected
-                    ? `0 0 0 2px ${accent}22, 0 10px 24px rgba(15,15,20,0.10)`
-                    : undefined,
-                  ['--tw-ring-color' as never]: accent,
-                }}
-              >
-                <AnimatePresence>
-                  {selected && (
-                    <motion.span
-                      className="absolute right-1.5 top-1.5 z-10 flex h-5 w-5 items-center justify-center rounded-full text-white"
-                      style={{ backgroundColor: accent }}
-                      initial={{ opacity: 0, scale: 0.82 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.82 }}
-                      transition={{ duration: 0.12 }}
-                    >
-                      <Check className="h-3.5 w-3.5" strokeWidth={2.8} />
-                    </motion.span>
-                  )}
-                </AnimatePresence>
-                <div
-                  className="w-full h-[88px] flex items-center justify-center"
-                  style={h.id === "pikachu-mascot" ? undefined : { filter: `drop-shadow(0 4px 12px ${accent}40)` }}
-                >
-                  {h.id === "pikachu-mascot" ? (
-                    <PikachuPortrait alt={h.name} className="w-full h-full" />
-                  ) : getHeroImage(h.id) ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={getHeroImage(h.id)!}
-                      alt={h.name}
-                      className="w-full h-full object-contain"
-                    />
-                  ) : (
-                    <span className="text-[44px] leading-none">{getHeroEmoji(h.id)}</span>
-                  )}
-                </div>
-                <div className="mt-0.5 text-[11px] leading-tight font-medium line-clamp-2 min-h-[28px] flex items-center justify-center">
-                  <BidiText locale={locale}>{h.name}</BidiText>
-                </div>
+      {open && (
+        <div className={s.choiceBody}>
+          {heroes.length > preview && (
+            <div className={s.findHero}>
+              <Search size={18} aria-hidden />
+              <input type="search" maxLength={48} value={filter} placeholder={placeholder} aria-label={placeholder}
+                onPointerDown={e => e.stopPropagation()} onChange={e => setFilter(e.target.value)} />
+            </div>
+          )}
+          <div className={s.choiceGrid} ref={choices}>
+            {visible.map(hero => (
+              <button key={hero.id} type="button" aria-pressed={hero.id === selectedHeroId} aria-label={hero.name}
+                onClick={() => onSelectHero(hero)}>
+                {hero.id === selectedHeroId && <span className={s.chosen}><Check size={15} strokeWidth={3} aria-hidden /></span>}
+                {getHeroImage(hero.id) ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={`/album/characters/${hero.id}-216.webp`} alt="" loading="lazy" decoding="async" />
+                ) : <span className={s.emoji}>{getHeroEmoji(hero.id)}</span>}
+                <span><BidiText locale={locale}>{hero.name}</BidiText></span>
               </button>
-              );
-            })}
-          </motion.div>
-        )}
-      </AnimatePresence>
+            ))}
+          </div>
+          {!visible.length && <p role="status">{he ? "לא נמצאה דמות בשם הזה" : "Героя с таким именем нет в этой программе"}</p>}
+          {heroes.length > preview && (
+            <button type="button" className={s.expandChoices} onClick={() => {
+              if (term) {
+                setFilter("");
+                setExpanded(false);
+              } else {
+                setExpanded(!expanded);
+              }
+              if (term || expanded) {
+                head.current?.focus({ preventScroll: true });
+                head.current?.scrollIntoView({ block: "start", behavior: motionAllowed() ? "smooth" : "instant" });
+              }
+            }}>
+              {term ? (he ? "ניקוי החיפוש" : "Очистить поиск") : expanded
+                ? (he ? "הצגה מצומצמת" : "Свернуть список")
+                : (he ? `כל האפשרויות (${heroes.length})` : `Все варианты (${heroes.length})`)}
+              {!term && (expanded ? <ArrowUp aria-hidden size={16} /> : <Plus aria-hidden size={16} />)}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

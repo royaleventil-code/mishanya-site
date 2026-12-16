@@ -446,3 +446,89 @@ html.a11y-cursor a *,
 html.a11y-cursor button * {
   cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 24 24"><path d="M8 2v12l2.6-2.2L12.8 17l2.8-1.2-2.2-5.2H17z" fill="white" stroke="black" stroke-width="1.6" stroke-linejoin="round" transform="rotate(-15 12 12)"/></svg>') 4 2, pointer !important;
 }
+
+
+/* Public articles use the same paper and type as the album. The seasonal,
+   checkout and administrative layouts have their own separate shells. */
+main:has(> header[data-album-header][data-theme="light"]) {
+  --color-ink: #4b0735;
+  --color-ink-soft: #643c54;
+  --color-muted: #714f61;
+  --color-girl: #ce0048;
+  --color-whatsapp: #087542;
+  --shadow-card: 0 12px 33px #6e16370e;
+  --cta-glow-color: #08754217;
+  --info-paper: #fff4e4 url("/album/paper.webp") repeat;
+  background: var(--info-paper);
+  font-family: var(--font-nunito), var(--font-hebrew), var(--font-sans);
+  color: var(--color-ink);
+  font-weight: 600;
+  overflow-wrap: break-word;
+
+  & > div:has(> article) {
+    max-width: 59rem;
+    position: relative;
+    isolation: isolate;
+  }
+  & > div > nav[aria-label="breadcrumbs"] {
+    font-size: .91rem;
+    font-weight: 800;
+  }
+  & > div > nav[aria-label="breadcrumbs"] a {
+    text-decoration: underline;
+    text-underline-offset: .21em;
+  }
+  & > div > article {
+    background: #fffdfa;
+    padding: clamp(1.25rem, 4.2vw, 3.3rem);
+    border: 1px solid #fff;
+    border-radius: clamp(1.45rem, 3.5vw, 2.6rem);
+    box-shadow: 0 15px 38px #71204b10;
+  }
+  & > div h1 {
+    font-size: clamp(1.9rem, 3.85vw, 3.08rem);
+    font-weight: 1000;
+    letter-spacing: -.03em;
+    line-height: 1.11;
+    text-wrap: balance;
+  }
+  & > div > article h2 {
+    font-size: clamp(1.3rem, 2vw, 1.75rem);
+    font-weight: 900;
+    line-height: 1.2;
+    letter-spacing: -.02em;
+    margin-bottom: .58em;
+  }
+  & > div > article :is(p, section, div).text-\[15px\] {
+    font-size: 1.065rem;
+    line-height: 1.62;
+  }
+  & > div > article .cta-glow {
+    box-shadow: 0 8px 22px #6c154f14;
+  }
+  & > section :is(h1, h2, h3).text-zinc-950 { color: var(--color-ink); }
+  & > section > div > p.text-\[\#25d366\] { color: var(--color-whatsapp); }
+  & > header + section { background: var(--info-paper); }
+  & > div > article :is(a, button):focus-visible { outline-color: var(--color-girl); }
+}
+@media (min-width: 1120px) {
+  main:has(> header[data-album-header][data-theme="light"]) > div:has(> article) {
+    &::before, &::after {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      pointer-events: none;
+      background: url("/album/bubble.webp") center / contain no-repeat;
+    }
+    &::before { width: 105px; height: 105px; inset-inline-start: -50px; top: 16rem; }
+    &::after { width: 84px; height: 84px; inset-inline-end: -36px; top: 3rem; }
+  }
+}
+html.a11y-contrast main:has(> header[data-album-header][data-theme="light"]) {
+  --color-ink: #000;
+  --color-ink-soft: #1a0e17;
+  --color-muted: #261821;
+  --color-whatsapp: #015634;
+  --info-paper: #fff;
+  & > div > article { border: 2px solid currentColor; }
+}

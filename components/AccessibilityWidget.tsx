@@ -126,10 +126,10 @@ export function AccessibilityWidget({ locale = "ru" }: { locale?: Locale }) {
         title={t.buttonLabel}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="fixed bottom-[calc(1rem+var(--a11y-offset,0px))] start-4 z-[46] inline-flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-[var(--color-boy)] text-white shadow-[0_14px_32px_rgba(10,132,255,0.35)] transition hover:scale-105 active:scale-95 motion-reduce:transition-none sm:bottom-[calc(1.5rem+var(--a11y-offset,0px))] sm:start-6 sm:h-16 sm:w-16 print:hidden"
+        className="fixed bottom-[calc(.75rem+var(--a11y-offset,0px))] start-0 z-[46] inline-flex h-11 w-10 cursor-pointer items-center justify-center rounded-e-full border-2 border-s-0 border-white bg-[#590943] xl:rounded-full xl:border-s-2 text-white shadow-[0_5px_18px_rgba(72,7,48,0.22)] transition hover:scale-105 active:scale-95 motion-reduce:transition-none sm:bottom-[calc(1.5rem+var(--a11y-offset,0px))] xl:start-6 xl:h-13 xl:w-13 print:hidden"
         style={{ marginBottom: "env(safe-area-inset-bottom)" }}
       >
-        <Accessibility className="h-7 w-7 sm:h-8 sm:w-8" aria-hidden strokeWidth={2.5} />
+        <Accessibility className="h-5 w-5 xl:h-7 xl:w-7" aria-hidden strokeWidth={2.5} />
         {activeCount > 0 && (
           <span
             aria-hidden

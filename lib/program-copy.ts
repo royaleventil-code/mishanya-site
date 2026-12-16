@@ -18,7 +18,7 @@ export const PROGRAM_COPY = {
   he: {
     start: {
       title: "סטארט",
-      tagline: "שעה של כיף עם מפעיל אחד",
+      tagline: "משחקים פשוטים וקסמים עם הדמות האהובה",
       durationLabel: "שעה",
       animatorsLabel: "מפעיל אחד",
       heroSlots: ["דמות לבחירה"],
@@ -35,7 +35,7 @@ export const PROGRAM_COPY = {
     },
     standart: {
       title: "סטנדרט",
-      tagline: "תוכנית אוניברסלית לשעה וחצי",
+      tagline: "מיני-מופע ומשימות קבוצתיות",
       durationLabel: "שעה וחצי",
       animatorsLabel: "מפעיל אחד",
       heroSlots: ["דמות לבחירה"],
@@ -55,8 +55,8 @@ export const PROGRAM_COPY = {
       bonus: "מכונת בועות סבון (באולם בלבד)",
     },
     "super-heroes": {
-      title: "All Heroes",
-      tagline: "מופע גדול עם הגיבורים האהובים",
+      title: "מקסי",
+      tagline: "מנחה בתחפושת ובובת ענק לבחירתכם",
       durationLabel: "שעתיים",
       animatorsLabel: "2 מפעילים",
       heroSlots: ["דמות למנחה", "בובת ענק לבחירה"],
@@ -937,6 +937,7 @@ export const HERO_COPY = {
     "nu-pogodi-wolf-hare": "נו, פוגודי: הזאב והארנב",
     olaf: "אולף איש השלג",
     "pikachu-mascot": "פיקאצ'ו",
+    "sonic-costume": "סוניק (תחפושת)",
     "sonic-mascot": "סוניק",
     "stitch-mascot": "סטיץ'",
     tom: "טום",

@@ -5,6 +5,8 @@ export function marketingBootstrap(businessNumber: string) {
   return String.raw`
     (function () {
       var page = new URL(location.href);
+      // Local design reviews and QA sessions should not count as customer visits.
+      if (['localhost', '127.0.0.1', '[::1]'].includes(page.hostname)) return;
       // Tags also read location/referrer on their own. Do not load them on
       // arbitrary query strings, private fragments or a private referring URL.
       var allowed = /^(utm_(source|medium|campaign|content|term|id|source_platform)|gclid|gbraid|wbraid|fbclid|gad_source|gad_campaignid|dclid|msclkid|program|quests|questAge|lang)$/i;

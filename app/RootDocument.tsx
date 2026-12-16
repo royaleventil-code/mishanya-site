@@ -166,6 +166,7 @@ export function RootDocument({
 
   return (
     <html
+      data-scroll-behavior="smooth"
       lang={localeConfig.htmlLang}
       dir={localeConfig.dir}
       // Классы режимов доступности добавляются до гидрации boot-скриптом
@@ -175,7 +176,8 @@ export function RootDocument({
         {/* Same-origin performance beacons must not receive query strings either. */}
         <meta name="referrer" content={marketing ? "strict-origin" : "no-referrer"} />
         <link rel="preload" as="font" type="font/woff2" crossOrigin="anonymous"
-          href={locale === "he" ? "/fonts/noto-sans-hebrew-hebrew.woff2" : "/fonts/inter-cyrillic.woff2"} />
+          href={locale === "he" ? "/fonts/noto-sans-hebrew-hebrew.woff2"
+            : marketing ? "/fonts/nunito-cyrillic.woff2" : "/fonts/inter-cyrillic.woff2"} />
       </head>
       <body className="min-h-screen antialiased">
         <DocumentBootScripts>
@@ -183,6 +185,10 @@ export function RootDocument({
           {marketing && <script dangerouslySetInnerHTML={{ __html: GOOGLE_TAG_MANAGER_BOOT_SCRIPT }} />}
           {/* Восстанавливает включённые режимы доступности до первой отрисовки */}
           <script dangerouslySetInnerHTML={{ __html: A11Y_BOOT_SCRIPT }} />
+          {/* Static exports have no request-time query. Mask only the unfiltered first paint. */}
+          {marketing && <script dangerouslySetInnerHTML={{ __html:
+            'if (/[?&](hero|category|program|q|guests|budget|spoken|place|order)=/.test(location.search)) document.documentElement.dataset.catalogQuery="";'
+          }} />}
         </DocumentBootScripts>
         {/* Google Tag Manager (noscript) */}
         {marketing && <noscript>

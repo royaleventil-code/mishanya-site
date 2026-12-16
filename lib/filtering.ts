@@ -17,11 +17,29 @@ export function matchesVisibilityRule(
   return true;
 }
 
+export function getAgePhotoCover(
+  set: NonNullable<Program["ageCoverSet"]> | "quests",
+  audience?: AudienceContext,
+): string | undefined {
+  const { gender, age } = audience ?? {};
+  if (!gender || age === undefined || !Number.isInteger(age) || age < 1 || age > 10) return;
+  if (set === "quests" && age < 5) return;
+  return `/programs/covers/ages/${gender}-${age}/${set}.webp`;
+}
+
 export function getProgramCover(
   program: Program,
   segment: SegmentId,
   audience?: AudienceContext,
 ): string | undefined {
+  if (
+    program.ageCoverSet &&
+    segment === audience?.gender &&
+    !program.hiddenFor?.some((rule) => matchesVisibilityRule(rule, segment, audience))
+  ) {
+    const cover = getAgePhotoCover(program.ageCoverSet, audience);
+    if (cover) return cover;
+  }
   return (
     program.audienceCovers?.find((rule) => matchesVisibilityRule(rule, segment, audience))?.cover ??
     program.cover

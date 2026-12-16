@@ -1,3 +1,5 @@
+import Link from "next/link";
+import s from "./album/catalog.module.css";
 import { ExternalLink, Globe2 } from "lucide-react";
 import { BidiText } from "@/components/BidiText";
 import {
@@ -9,7 +11,7 @@ import {
   type ProofSet,
 } from "@/data/social-proof";
 import { getDictionary } from "@/lib/dictionaries";
-import type { Locale } from "@/lib/i18n";
+import { localePath, type Locale } from "@/lib/i18n";
 import { localizeProofImageAlt, localizeProofLinkLabel } from "@/lib/page-copy";
 
 export function SocialProofSection({
@@ -23,8 +25,8 @@ export function SocialProofSection({
   const proof = dict.catalog.proof;
 
   return (
-    <section className="px-4 py-12 sm:py-16">
-      <div className="mx-auto max-w-6xl">
+    <section className={s.proof}>
+      <div className="mx-auto max-w-6xl" data-album-enter="">
         <div className="mb-7">
           <p className="text-sm font-bold text-[var(--color-ink-soft)]">
             <BidiText locale={locale}>{proof.eyebrow}</BidiText>
@@ -35,8 +37,12 @@ export function SocialProofSection({
         </div>
 
         <ProofGrid title={proof.photos} items={proofSet.gallery} locale={locale} />
-        <ProofGrid title={proof.reviews} items={proofSet.reviews} locale={locale} variant="review" />
-        <ProofMediaGrid title={proof.media} items={proofSet.media} locale={locale} />
+        <details>
+          <summary>{locale === "he" ? "המלצות וסרטונים" : "Отзывы и видео с праздников"}</summary>
+          <ProofGrid title={proof.reviews} items={proofSet.reviews} locale={locale} variant="review" />
+          <ProofMediaGrid title={proof.media} items={proofSet.media} locale={locale} />
+        </details>
+        <Link href={localePath(locale, "/gallery")} prefetch={false}>{dict.common.gallery}</Link>
       </div>
     </section>
   );
@@ -56,13 +62,7 @@ function ProofGrid({
   return (
     <div className="mt-8">
       <h3 className="mb-3 text-xl font-black"><BidiText locale={locale}>{title}</BidiText></h3>
-      <div
-        className={
-          variant === "review"
-            ? "grid gap-4 md:grid-cols-3"
-            : "grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
-        }
-      >
+      <div className={s.proofRow} role="region" tabIndex={0} aria-label={title}>
         {items.map((item) => (
           <ProofImageCard
             key={item.src}
@@ -268,9 +268,13 @@ function ProofImageCard({
         <img
           src={item.src}
           alt={localizeProofImageAlt(locale, type, item.alt)}
-          loading="lazy"
+          loading="lazy" width={837} height={1482}
           className="h-full w-full object-cover"
         />
+        {type === "gallery" && (
+          <a href={item.src} className="absolute inset-0" target="_blank" rel="noreferrer"
+            aria-label={localizeProofImageAlt(locale, type, item.alt)} />
+        )}
         {activeHotspots.map((hotspot) => (
           <a
             key={hotspot.label}

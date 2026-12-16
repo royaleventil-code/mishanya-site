@@ -58,6 +58,7 @@ export const WA_MESSAGES = {
     addons,
     totalPriceFrom,
     audienceLabel,
+    details = [],
   }: {
     programName: string;
     programId: string;
@@ -66,10 +67,11 @@ export const WA_MESSAGES = {
     addons: string[];
     totalPriceFrom: number;
     audienceLabel?: string;
+    details?: string[];
   }) => {
     const lines = [
       "Здравствуйте! Хочу детский праздник.",
-      `Программа: ${programName}, ${durationLabel}, ${formatProgramPriceLabel(programId, totalPriceFrom)}`,
+      `Программа: ${programName}, ${durationLabel}, ${formatProgramPriceLabel(programId, totalPriceFrom, "ru", addons.length)}`,
     ];
 
     heroChoices.forEach((choice) => {
@@ -84,6 +86,7 @@ export const WA_MESSAGES = {
       lines.push(`Дополнительные опции: ${addons.join(", ")}`);
     }
 
+    lines.push(...details);
     lines.push(`Возраст ребёнка: ${audienceLabel ?? ""}`);
 
     return lines.join("\n");
@@ -139,10 +142,11 @@ export function getWhatsAppMessages(locale: Locale = "ru") {
       addons,
       totalPriceFrom,
       audienceLabel,
+      details = [],
     }: Parameters<typeof WA_MESSAGES.programOrder>[0]) => {
       const lines = [
         "שלום! אני רוצה יום הולדת לילדים.",
-        `תוכנית: ${programName}, ${durationLabel}, ${formatProgramPriceLabel(programId, totalPriceFrom, "he")}`,
+        `תוכנית: ${programName}, ${durationLabel}, ${formatProgramPriceLabel(programId, totalPriceFrom, "he", addons.length)}`,
       ];
 
       heroChoices.forEach((choice) => {
@@ -157,6 +161,7 @@ export function getWhatsAppMessages(locale: Locale = "ru") {
         lines.push(`תוספות: ${addons.join(", ")}`);
       }
 
+      lines.push(...details);
       lines.push(`גיל הילד או הילדה: ${audienceLabel ?? ""}`);
 
       return lines.join("\n");

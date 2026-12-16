@@ -10,6 +10,7 @@ export function useAutoHideHeader({
   delta?: number;
 } = {}) {
   const [isVisible, setIsVisible] = useState(true);
+  const [isAtTop, setIsAtTop] = useState(true);
   const isVisibleRef = useRef(true);
   const lastScrollYRef = useRef(0);
   const frameRef = useRef<number | null>(null);
@@ -34,6 +35,7 @@ export function useAutoHideHeader({
       frameRef.current = null;
 
       const currentScrollY = Math.max(window.scrollY, 0);
+      setIsAtTop(currentScrollY < 2);
       const scrollDelta = currentScrollY - lastScrollYRef.current;
 
       if (currentScrollY <= hideAfter) {
@@ -53,6 +55,7 @@ export function useAutoHideHeader({
       frameRef.current = window.requestAnimationFrame(update);
     };
 
+    onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
 
     return () => {
@@ -63,5 +66,5 @@ export function useAutoHideHeader({
     };
   }, [delta, hideAfter, setVisible]);
 
-  return { isVisible, showHeader };
+  return { isVisible, showHeader, isAtTop };
 }
