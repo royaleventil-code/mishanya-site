@@ -69,11 +69,13 @@ test("the video greeting preview states the price, duration and spoken language 
 test("video story frames have both WebP sizes with accurate responsive dimensions", async () => {
   for (const scene of ["flight", "book", "wish", "tree", "gift"]) {
     const name = `video-story-${scene}`;
+    const [fullWidth, fullHeight] = NEW_YEAR_PHOTO_SIZE[name];
     for (const suffix of [400, 1000]) {
       const file = new URL(`../public/new-year/${name}-${suffix}.webp`, import.meta.url);
       const { format, width, height } = await sharp(fileURLToPath(file)).metadata();
       assert.equal(format, "webp");
-      assert.deepEqual([width, height], suffix === 400 ? [400, 225] : NEW_YEAR_PHOTO_SIZE[name]);
+      const expectedWidth = suffix === 400 ? 400 : fullWidth;
+      assert.deepEqual([width, height], [expectedWidth, Math.round(expectedWidth * fullHeight / fullWidth)]);
     }
   }
 });

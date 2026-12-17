@@ -21,8 +21,9 @@ const scenes = [
   },
   {
     photo: "video-story-wish",
-    ru: { title: "Заветное желание", text: "На странице появляется семейное фото. Дед Мороз просит обнять маму и папу, положить ладошки на сердце и загадать желание.", alt: "Дед Мороз загадывает желание, положив ладони на сердце" },
-    he: { title: "משאלה מהלב", text: "התמונה המשפחתית מופיעה בספר. דד מורוז מזמין את הילדים לחבק את אמא ואבא, להניח את הידיים על הלב ולבקש משאלה.", alt: "דד מורוז מניח ידיים על הלב ומבקש משאלה" },
+    className: s.wish,
+    ru: { title: "Заветное желание", text: "На странице появляется семейное фото. Дед Мороз просит обнять маму и папу, положить ладошки на сердце и загадать желание.", alt: "Золотые искры над ладонями Деда Мороза" },
+    he: { title: "משאלה מהלב", text: "התמונה המשפחתית מופיעה בספר. דד מורוז מזמין את הילדים לחבק את אמא ואבא, להניח את הידיים על הלב ולבקש משאלה.", alt: "ניצוצות זהובים מעל כפות ידיו של דד מורוז" },
   },
   {
     photo: "video-story-tree",
@@ -89,13 +90,13 @@ export function NewYearVideoGreeting({ locale, program }: { locale: Locale; prog
       <h2 id="story-title"><Sparkles size={29} strokeWidth={1.6} aria-hidden />{he ? "מה מחכה לילדים?" : "Что ждёт ребёнка"}</h2>
       <ol className={s.scenes} role="list">
         {scenes.map(scene => <li key={scene.photo}>
-          <WinterPhoto name={scene.photo} alt={scene[locale].alt}
+          <WinterPhoto name={scene.photo} alt={scene[locale].alt} className={scene.className}
             sizes="(max-width: 520px) 29vw, (max-width: 839px) 167px, (max-width: 1136px) 16vw, 183px" />
           <div><h3>{scene[locale].title}</h3><p>{scene[locale].text}</p></div>
         </li>)}
       </ol>
       <aside className={s.secret} aria-labelledby="secret-title">
-        <WinterPhoto name="video-story-gift" alt={he ? "דד מורוז שולח את המתנה בעזרת מטה הקסמים" : "Дед Мороз отправляет подарок с помощью волшебного посоха"}
+        <WinterPhoto name="video-story-gift" alt={he ? "סנגורוצ׳קה קורצת ומסמנת לשמור סוד בזמן שדד מורוז מציג את המתנה" : "Снегурочка подмигивает и прикладывает палец к губам, пока Дед Мороз показывает подарок"}
           sizes="(max-width: 625px) calc(100vw - 36px), (max-width: 839px) 575px, (max-width: 1136px) calc(40vw - 30px), 424px" />
         <div>
           <h3 id="secret-title">{he ? "סוד קטן להורים" : "Секрет для родителей"}</h3>
