@@ -28,8 +28,8 @@ export type CartoonItem = {
   views: number;
   /** Длительность для бейджа на превью, формат «м:сс» */
   duration: string;
-  /** Дата загрузки на YouTube (ISO YYYY-MM-DD) - uploadDate в VideoObject */
-  uploadDate: string;
+  /** YouTube datePublished для этого ID, включая время и смещение UTC. */
+  datePublished: string;
   /** Одно предложение текстом - индексация; he-пусто → на иврите скрывается */
   description: Record<Locale, string>;
 };
@@ -68,7 +68,7 @@ export const CARTOONS: readonly CartoonItem[] = [
     titleHe: "מישניה והנסיכה אצל רופא השיניים",
     views: 12_561_733,
     duration: "2:54",
-    uploadDate: "2020-06-02",
+    datePublished: "2020-06-02T00:19:36-07:00",
     description: {
       ru: "Мишаня боится стоматолога и убегает от доктора, а Принцесса помогает ему победить страх.",
       he: "מישניה מפחד מרופא השיניים ובורח מהרופא, והנסיכה עוזרת לו לנצח את הפחד.",
@@ -80,7 +80,7 @@ export const CARTOONS: readonly CartoonItem[] = [
     titleHe: "משוניה מכינה גלידה למישניה",
     views: 11_024_704,
     duration: "3:36",
-    uploadDate: "2020-08-30",
+    datePublished: "2020-08-30T00:00:25-07:00",
     description: {
       ru: "Машуня готовит для Мишани новое мороженое.",
       he: "משוניה מכינה למישניה גלידה חדשה.",
@@ -92,7 +92,7 @@ export const CARTOONS: readonly CartoonItem[] = [
     titleHe: "הנסיכה ומישניה חוזרים לרופא השיניים",
     views: 10_133_050,
     duration: "3:31",
-    uploadDate: "2020-07-28",
+    datePublished: "2020-07-28T00:00:06-07:00",
     description: {
       ru: "Продолжение истории про лечение зубов - Мишаня снова убегает от дантиста.",
       he: "המשך הסיפור על טיפול השיניים - מישניה שוב בורח מרופא השיניים.",
@@ -104,7 +104,7 @@ export const CARTOONS: readonly CartoonItem[] = [
     titleHe: "חיות המחמד החדשות של מישניה ומשוניה",
     views: 5_841_694,
     duration: "5:13",
-    uploadDate: "2020-09-23",
+    datePublished: "2020-09-23T00:04:49-07:00",
     description: {
       ru: "Машуня приносит Мишане новых питомцев - кролика, корову и даже крокодила.",
       he: "משוניה מביאה למישניה חיות מחמד חדשות - ארנב, פרה ואפילו תנין.",
@@ -116,7 +116,7 @@ export const CARTOONS: readonly CartoonItem[] = [
     titleHe: "מישניה מוצא בובה ומשחק באבא",
     views: 5_491_647,
     duration: "3:36",
-    uploadDate: "2020-09-09",
+    datePublished: "2020-09-09T00:00:52-07:00",
     description: {
       ru: "Мишаня находит куклу и играет в заботливого родителя.",
       he: "מישניה מוצא בובה ומשחק בהורה אכפתי.",
@@ -128,7 +128,7 @@ export const CARTOONS: readonly CartoonItem[] = [
     titleHe: "משוניה משחקת ברופאה",
     views: 5_424_781,
     duration: "4:45",
-    uploadDate: "2020-11-01",
+    datePublished: "2020-11-01T01:00:20-07:00",
     description: {
       ru: "Машуня примеряет профессию доктора и лечит Мишаню.",
       he: "משוניה מתנסה במקצוע הרופאה ומטפלת במישניה.",
@@ -140,7 +140,7 @@ export const CARTOONS: readonly CartoonItem[] = [
     titleHe: "מישניה ואבא משחקים בשוטרים",
     views: 3_974_793,
     duration: "3:15",
-    uploadDate: "2021-02-24",
+    datePublished: "2021-02-24T00:07:59-08:00",
     description: {
       ru: "Смешная история: Мишаня и папа играют в полицейского.",
       he: "סיפור מצחיק: מישניה ואבא משחקים בשוטרים.",
@@ -152,7 +152,7 @@ export const CARTOONS: readonly CartoonItem[] = [
     titleHe: "דוקטור מישניה מטפל במשוניה",
     views: 3_419_581,
     duration: "3:27",
-    uploadDate: "2021-06-23",
+    datePublished: "2021-06-23T00:02:11-07:00",
     description: {
       ru: "Теперь доктор - Мишаня, а Машуня - пациент.",
       he: "הפעם הרופא הוא מישניה, ומשוניה היא המטופלת.",
@@ -164,7 +164,7 @@ export const CARTOONS: readonly CartoonItem[] = [
     titleHe: "מישניה והנסיכה משחקים עם דינוזאור",
     views: 3_281_575,
     duration: "4:01",
-    uploadDate: "2020-08-13",
+    datePublished: "2020-08-13T00:00:55-07:00",
     description: {
       ru: "Игры Мишани и Принцессы с динозавром.",
       he: "מישניה והנסיכה משחקים עם דינוזאור.",
@@ -177,7 +177,7 @@ export const CARTOONS: readonly CartoonItem[] = [
     titleHe: "מישניה מכין גלידה",
     views: 3_132_991,
     duration: "4:19",
-    uploadDate: "2020-08-16",
+    datePublished: "2020-08-16T00:00:09-07:00",
     description: {
       ru: "Мишаня сам готовит вкусное мороженое.",
       he: "מישניה מכין לבד גלידה טעימה.",
@@ -189,7 +189,7 @@ export const CARTOONS: readonly CartoonItem[] = [
     titleHe: "מישניה לומד להסתדר עם תינוקות",
     views: 3_071_191,
     duration: "4:41",
-    uploadDate: "2020-09-12",
+    datePublished: "2020-09-12T23:59:46-07:00",
     description: {
       ru: "Весёлая история о том, как Мишаня учится ладить с малышами.",
       he: "סיפור מצחיק על איך מישניה לומד להסתדר עם תינוקות.",
@@ -201,7 +201,7 @@ export const CARTOONS: readonly CartoonItem[] = [
     titleHe: "הרצפה היא לבה עם מישניה והנסיכה",
     views: 3_038_369,
     duration: "4:28",
-    uploadDate: "2020-06-07",
+    datePublished: "2020-06-07T00:51:19-07:00",
     description: {
       ru: "Челлендж «пол - это лава» с Мишаней и Принцессой.",
       he: "אתגר \"הרצפה היא לבה\" עם מישניה והנסיכה.",
@@ -213,7 +213,7 @@ export const CARTOONS: readonly CartoonItem[] = [
     titleHe: "מישניה מספר את הנסיכה אחרי שסליים נדבק לשיער",
     views: 2_757_190,
     duration: "3:24",
-    uploadDate: "2020-08-04",
+    datePublished: "2020-08-04T00:00:50-07:00",
     description: {
       ru: "Слайм попадает на волосы Принцессы - приходится придумывать новую причёску.",
       he: "סליים נדבק לשיער של הנסיכה - צריך להמציא תסרוקת חדשה.",
@@ -225,7 +225,7 @@ export const CARTOONS: readonly CartoonItem[] = [
     titleHe: "מישניה מחקה את משוניה כל היום",
     views: 2_528_445,
     duration: "4:27",
-    uploadDate: "2021-01-12",
+    datePublished: "2021-01-12T00:00:30-08:00",
     description: {
       ru: "Мишаня весь день повторяет всё за Машуней.",
       he: "מישניה מחקה את משוניה כל היום.",
@@ -237,7 +237,7 @@ export const CARTOONS: readonly CartoonItem[] = [
     titleHe: "מישניה והנסיכה מגלים תמונות קסומות",
     views: 2_185_970,
     duration: "3:38",
-    uploadDate: "2020-06-13",
+    datePublished: "2020-06-13T00:30:39-07:00",
     description: {
       ru: "Мишаня учится делать смешные «волшебные» фотографии.",
       he: "מישניה לומד לצלם תמונות \"קסומות\" ומצחיקות.",
@@ -249,7 +249,7 @@ export const CARTOONS: readonly CartoonItem[] = [
     titleHe: "אתגר השוקולד והסודה של מישניה ומשוניה",
     views: 1_690_971,
     duration: "5:21",
-    uploadDate: "2020-07-31",
+    datePublished: "2020-07-31T00:00:38-07:00",
     description: {
       ru: "Челлендж с шоколадом и газировкой - и урок, почему газировка не полезна.",
       he: "אתגר שוקולד וסודה - ולקח על למה סודה לא בריאה.",
@@ -261,7 +261,7 @@ export const CARTOONS: readonly CartoonItem[] = [
     titleHe: "הנסיכה עוזרת למישניה החולה",
     views: 1_479_090,
     duration: "4:19",
-    uploadDate: "2020-07-25",
+    datePublished: "2020-07-25T00:01:10-07:00",
     description: {
       ru: "Мишаня притворяется больным, чтобы не убирать, - Принцесса его проучивает.",
       he: "מישניה מעמיד פנים שהוא חולה כדי לא לסדר את החדר - והנסיכה נותנת לו שיעור.",
@@ -273,7 +273,7 @@ export const CARTOONS: readonly CartoonItem[] = [
     titleHe: "הנסיכה ומישניה הרובוט",
     views: 1_199_976,
     duration: "4:42",
-    uploadDate: "2020-07-12",
+    datePublished: "2020-07-12T00:00:29-07:00",
     description: {
       ru: "Принцесса заказала Мишаню-робота - но всё пошло не по плану.",
       he: "הנסיכה הזמינה מישניה-רובוט - אבל שום דבר לא הלך לפי התוכנית.",
@@ -285,7 +285,7 @@ export const CARTOONS: readonly CartoonItem[] = [
     titleHe: "מישניה לומד כללי התנהגות",
     views: 1_057_895,
     duration: "4:26",
-    uploadDate: "2020-06-25",
+    datePublished: "2020-06-25T23:58:46-07:00",
     description: {
       ru: "Принцесса-полицейский учит Мишаню правилам поведения.",
       he: "הנסיכה השוטרת מלמדת את מישניה כללי התנהגות.",
@@ -297,7 +297,7 @@ export const CARTOONS: readonly CartoonItem[] = [
     titleHe: "גלגל הקסם והחתלתולים של מישניה",
     views: 850_131,
     duration: "4:10",
-    uploadDate: "2020-08-09",
+    datePublished: "2020-08-09T23:59:33-07:00",
     description: {
       ru: "Волшебная рулетка превращает Мишаню и Машуню в забавных котят.",
       he: "רולטה קסומה הופכת את מישניה ואת משוניה לחתלתולים מצחיקים.",
@@ -309,7 +309,7 @@ export const CARTOONS: readonly CartoonItem[] = [
     titleHe: "שיר על רופא השיניים",
     views: 844_359,
     duration: "2:47",
-    uploadDate: "2021-06-11",
+    datePublished: "2021-06-11T00:00:06-07:00",
     description: {
       ru: "Мишаня поёт весёлую песенку о том, что лечить зубы совсем не страшно.",
       he: "מישניה שר שיר שמח, ומסביר שטיפול שיניים בכלל לא מפחיד.",

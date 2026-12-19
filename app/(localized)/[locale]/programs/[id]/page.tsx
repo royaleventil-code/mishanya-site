@@ -129,9 +129,10 @@ function programJsonLd(locale: Locale, program: NonNullable<ReturnType<typeof ge
   return [
     {
       "@context": "https://schema.org",
-      "@type": "Product",
-      "@id": `${pageUrl}#product`,
+      "@type": "Service",
+      "@id": `${pageUrl}#service`,
       name: program.title,
+      serviceType: locale === "he" ? "תוכנית למסיבת ילדים" : "Программа детского праздника",
       description:
         program.tagline ??
         programDescription(
@@ -143,17 +144,14 @@ function programJsonLd(locale: Locale, program: NonNullable<ReturnType<typeof ge
         ),
       image: program.cover ? siteUrl(program.cover) : undefined,
       url: pageUrl,
-      brand: {
-        "@type": "Brand",
-        name: dict.brand.name,
-      },
+      provider: { "@id": siteUrl("/#organization") },
+      areaServed: { "@type": "Country", name: locale === "he" ? "ישראל" : "Израиль" },
       offers: {
         "@type": "Offer",
-        price: program.priceFrom,
-        priceCurrency: "ILS",
-        availability: "https://schema.org/InStock",
         url: pageUrl,
-        seller: { "@id": siteUrl("/#organization") },
+        ...(hasStartingPrice(program.id)
+          ? { priceSpecification: { "@type": "PriceSpecification", minPrice: program.priceFrom, priceCurrency: "ILS" } }
+          : { price: program.priceFrom, priceCurrency: "ILS" }),
       },
     },
     {

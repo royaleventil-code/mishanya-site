@@ -11,21 +11,23 @@ import type { Locale } from "@/lib/i18n";
  * ⚠️ Ролики канала мультиков «Mishanya in Wonderland» сюда НЕ добавлять:
  * у них запрещён эмбед (см. data/videos.ts).
  */
-export type EventVideo = {
-  id: string;
-  /** ID ролика на YouTube (для RU; для локали с отдельной озвучкой - videoIdByLocale) */
+type VideoSource = {
   videoId: string;
+  /** YouTube datePublished для этого ID, включая время и смещение UTC. */
+  uploadDate: string;
+};
+
+export type EventVideo = VideoSource & {
+  id: string;
   /**
    * Свой ID для конкретного языка: у промо-ролика мицвы есть русская
    * и ивритская озвучка, и на /he нельзя показывать русскую.
    */
-  videoIdByLocale?: Partial<Record<Locale, string>>;
+  videoByLocale?: Partial<Record<Locale, VideoSource>>;
   /** portrait = вертикальный Shorts (9:16), landscape = обычный (16:9) */
   orientation: "landscape" | "portrait";
   /** Длительность в секундах - для бейджа и duration в VideoObject */
   durationSeconds: number;
-  /** Дата загрузки на YouTube (ISO YYYY-MM-DD) - uploadDate в VideoObject */
-  uploadDate: string;
   /**
    * false = владелец запретил встраивание (YouTube error 150). Такой ролик
    * показываем карточкой-ссылкой на youtube.com, а не iframe - иначе на месте
@@ -46,7 +48,7 @@ export const EVENT_VIDEOS: readonly EventVideo[] = [
     videoId: "5KqewOsv5qs",
     orientation: "landscape",
     durationSeconds: 47,
-    uploadDate: "2019-06-12",
+    uploadDate: "2019-06-12T06:20:57-07:00",
     embeddable: true,
     title: {
       ru: "Ростовые куклы встречают гостей",
@@ -62,7 +64,7 @@ export const EVENT_VIDEOS: readonly EventVideo[] = [
     videoId: "fTI9WY4EUX8",
     orientation: "landscape",
     durationSeconds: 50,
-    uploadDate: "2021-04-03",
+    uploadDate: "2021-04-03T00:00:14-07:00",
     embeddable: true,
     title: {
       ru: "Фокусник-иллюзионист",
@@ -78,7 +80,7 @@ export const EVENT_VIDEOS: readonly EventVideo[] = [
     videoId: "Vwwf4WyNFK8",
     orientation: "landscape",
     durationSeconds: 104,
-    uploadDate: "2023-03-21",
+    uploadDate: "2023-03-21T09:39:02-07:00",
     embeddable: true,
     title: {
       ru: "Химическое шоу",
@@ -94,7 +96,7 @@ export const EVENT_VIDEOS: readonly EventVideo[] = [
     videoId: "Kyi47A5SwBY",
     orientation: "landscape",
     durationSeconds: 79,
-    uploadDate: "2023-02-20",
+    uploadDate: "2023-02-20T11:18:55-08:00",
     embeddable: true,
     title: {
       ru: "Шоу мыльных пузырей",
@@ -110,7 +112,7 @@ export const EVENT_VIDEOS: readonly EventVideo[] = [
     videoId: "-068BNFEHH0",
     orientation: "landscape",
     durationSeconds: 48,
-    uploadDate: "2019-09-27",
+    uploadDate: "2019-09-27T03:04:51-07:00",
     embeddable: true,
     title: {
       ru: "Цирк на дом: королевские пудели",
@@ -124,10 +126,12 @@ export const EVENT_VIDEOS: readonly EventVideo[] = [
   {
     id: "mitzvah-full",
     videoId: "5w_Jht9SXTA",
-    videoIdByLocale: { he: "G1DoR-uiSbo" },
+    videoByLocale: {
+      he: { videoId: "G1DoR-uiSbo", uploadDate: "2026-08-23T05:23:30-07:00" },
+    },
     orientation: "landscape",
     durationSeconds: 150,
-    uploadDate: "2023-06-11",
+    uploadDate: "2023-06-11T03:53:30-07:00",
     embeddable: true,
     title: {
       ru: "Бар и бат мицва в Израиле",
@@ -143,7 +147,7 @@ export const EVENT_VIDEOS: readonly EventVideo[] = [
     videoId: "1qsfzNdcLOw",
     orientation: "portrait",
     durationSeconds: 44,
-    uploadDate: "2024-12-04",
+    uploadDate: "2024-12-04T14:06:24-08:00",
     embeddable: true,
     title: {
       ru: "Поднятие на стуле",
@@ -159,7 +163,7 @@ export const EVENT_VIDEOS: readonly EventVideo[] = [
     videoId: "u3JPJgb8inU",
     orientation: "portrait",
     durationSeconds: 29,
-    uploadDate: "2025-09-30",
+    uploadDate: "2025-09-30T02:35:41-07:00",
     embeddable: true,
     title: {
       ru: "Реакция на сюрприз",
@@ -199,9 +203,13 @@ export function getEventVideos(setId: keyof typeof EVENT_VIDEO_SETS): EventVideo
     .filter((video): video is EventVideo => Boolean(video));
 }
 
-/** ID ролика на языке страницы: с ивритской озвучкой, если она есть */
+/** У перевода свой ID на YouTube и своё время публикации. */
+export function resolveVideoSource(video: EventVideo, locale: Locale): VideoSource {
+  return video.videoByLocale?.[locale] ?? video;
+}
+
 export function resolveVideoId(video: EventVideo, locale: Locale): string {
-  return video.videoIdByLocale?.[locale] ?? video.videoId;
+  return resolveVideoSource(video, locale).videoId;
 }
 
 /** Прямая ссылка на просмотр - для роликов с запрещённым эмбедом */

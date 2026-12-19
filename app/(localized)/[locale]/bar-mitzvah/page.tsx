@@ -13,7 +13,7 @@ import { EventVideoGallery } from "@/components/EventVideoGallery";
 import { LiteYouTube } from "@/components/LiteYouTube";
 import { SiteFooter } from "@/components/home/SiteFooter";
 import { PublicHeader } from "@/components/PublicHeader";
-import { getEventVideos, isoVideoDuration, resolveVideoId, videoWatchUrl } from "@/data/event-videos";
+import { getEventVideos, isoVideoDuration, resolveVideoSource, videoWatchUrl } from "@/data/event-videos";
 import { getDictionary } from "@/lib/dictionaries";
 import { isLocale, localePath, type Locale } from "@/lib/i18n";
 import { createPageMetadata, siteUrl } from "@/lib/seo";
@@ -47,23 +47,20 @@ function barMitzvahJsonLd(locale: Locale) {
   const pageUrl = siteUrl(`/${locale}/bar-mitzvah`);
 
   return [
-    ...getEventVideos("bar-mitzvah").map((video) => {
-      const videoId = resolveVideoId(video, locale);
+    ...getEventVideos("bar-mitzvah").filter((video) => video.embeddable).map((video) => {
+      const { videoId, uploadDate } = resolveVideoSource(video, locale);
       return {
         "@context": "https://schema.org",
         "@type": "VideoObject",
         name: video.title[locale],
         description: video.description[locale],
-        uploadDate: video.uploadDate,
+        uploadDate,
         duration: isoVideoDuration(video.durationSeconds),
         thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
-        // embedUrl только у роликов с разрешённым эмбедом - иначе разметка врёт
-        ...(video.embeddable
-          ? { embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}` }
-          : {}),
+        embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}`,
         url: videoWatchUrl(videoId),
         // Язык озвучки: у промо мицвы есть ивритская версия, у остальных - только русская
-        inLanguage: video.videoIdByLocale?.[locale] ? locale : "ru",
+        inLanguage: video.videoByLocale?.[locale] ? locale : "ru",
       };
     }),
     {

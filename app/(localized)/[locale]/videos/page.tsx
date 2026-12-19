@@ -53,19 +53,27 @@ function videosJsonLd(locale: Locale) {
         { "@type": "ListItem", position: 2, name: copy.breadcrumb, item: pageUrl },
       ],
     },
-    // Мультики: эмбед запрещён каналом → url на youtube.com/watch, БЕЗ embedUrl
-    ...CARTOONS.map((cartoon) => ({
+    // На странице только подборка ссылок. Сам просмотр доступен на YouTube.
+    {
       "@context": "https://schema.org",
-      "@type": "VideoObject",
-      name: locale === "he" ? cartoon.titleHe : cartoon.title,
-      ...(locale === "he" && { alternateName: cartoon.title }),
-      description: cartoon.description[locale] || cartoon.description.ru,
-      uploadDate: cartoon.uploadDate,
-      thumbnailUrl: `https://i.ytimg.com/vi/${cartoon.videoId}/hqdefault.jpg`,
-      url: cartoonWatchUrl(cartoon.videoId),
-      // Ролики русскоязычные - честная разметка языка и на he-странице
-      inLanguage: "ru",
-    })),
+      "@type": "ItemList",
+      name: copy.cartoonsTitle,
+      numberOfItems: CARTOONS.length,
+      itemListElement: CARTOONS.map((cartoon, index) => ({
+        "@type": "ListItem",
+        position: index + 1,
+        item: {
+          "@type": "CreativeWork",
+          name: locale === "he" ? cartoon.titleHe : cartoon.title,
+          ...(locale === "he" && { alternateName: cartoon.title }),
+          description: cartoon.description[locale] || undefined,
+          datePublished: cartoon.datePublished,
+          image: `https://i.ytimg.com/vi/${cartoon.videoId}/hqdefault.jpg`,
+          url: cartoonWatchUrl(cartoon.videoId),
+          inLanguage: "ru",
+        },
+      })),
+    },
   ];
 }
 

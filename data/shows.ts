@@ -15,7 +15,7 @@ export type ShowLocaleCopy = {
 export type Show = {
   id: string;
   videoId: string;
-  /** Дата загрузки ролика на YouTube (ISO YYYY-MM-DD) - uploadDate в VideoObject */
+  /** YouTube datePublished для этого ID, включая время и смещение UTC. */
   uploadDate: string;
   cover?: string;
   copy: Record<Locale, ShowLocaleCopy>;
@@ -25,7 +25,7 @@ export const SHOWS: readonly Show[] = [
   {
     id: "new-year",
     videoId: "nCQaOLVUn-U",
-    uploadDate: "2024-03-03",
+    uploadDate: "2024-03-03T11:48:26-08:00",
     copy: {
       ru: {
         title: "Новогодний спектакль",
@@ -74,7 +74,7 @@ export const SHOWS: readonly Show[] = [
   {
     id: "magic-school",
     videoId: "aODDXS0P2Qg",
-    uploadDate: "2024-10-07",
+    uploadDate: "2024-10-07T09:26:55-07:00",
     copy: {
       ru: {
         title: "Мишаня в Школе Волшебства",

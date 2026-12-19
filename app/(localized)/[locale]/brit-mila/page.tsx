@@ -52,7 +52,7 @@ function optionVideos(locale: Locale) {
     const media = BRIT_MILA_OPTION_MEDIA[option.id];
     if (media?.kind !== "video") return [];
     const video = EVENT_VIDEOS.find((item) => item.videoId === media.videoId);
-    return video ? [{ title: option.title, video }] : [];
+    return video?.embeddable ? [{ title: option.title, video }] : [];
   });
 }
 
@@ -70,10 +70,7 @@ function britMilaJsonLd(locale: Locale) {
       uploadDate: entry.video.uploadDate,
       duration: isoVideoDuration(entry.video.durationSeconds),
       thumbnailUrl: `https://i.ytimg.com/vi/${entry.video.videoId}/hqdefault.jpg`,
-      // embedUrl только у роликов с разрешённым эмбедом - иначе разметка врёт
-      ...(entry.video.embeddable
-        ? { embedUrl: `https://www.youtube-nocookie.com/embed/${entry.video.videoId}` }
-        : {}),
+      embedUrl: `https://www.youtube-nocookie.com/embed/${entry.video.videoId}`,
       url: videoWatchUrl(entry.video.videoId),
       // Ролики русскоязычные - честная разметка языка и на he-странице
       inLanguage: "ru",
