@@ -615,7 +615,7 @@ export const PAGE_COPY = {
         media: "סרטון מיום הולדת לילדים של מישניה",
       },
       linkLabels: {
-        facebookReviews: "כל הביקורות ב־Facebook",
+        facebookReviews: "כל הביקורות ב-Facebook",
         youtubeVideo: "סרטון ב־YouTube",
       },
     },
