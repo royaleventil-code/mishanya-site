@@ -25,7 +25,7 @@ export default async function LocalizedAllPage({
     <SegmentPage
       locale={locale}
       segment="all"
-      title={dict.common.allProgramsTitle}
+      title={locale === "he" ? "כל ההפעלות ליום הולדת של מישניה" : dict.common.allProgramsTitle}
     />
   );
 }
