@@ -414,7 +414,12 @@ html.a11y-links a * {
 /* --- Читаемый шрифт: без декоративных гарнитур --- */
 html.a11y-readable body,
 /* В рукописном Caveat нет иврита, а его «!» наезжает на ивритские буквы. */
-html[lang="he"] { --font-winter-hand: var(--font-hebrew-display), var(--font-nunito); }
+html[lang="he"] {
+  --font-winter-hand: var(--font-hebrew-display), var(--font-nunito);
+  /* Запасные Nunito/Inter - это Arial с ивритом: без этого порядка он перехватывал весь ивритский текст. */
+  --font-nunito: "Nunito", "Rubik Hebrew", "Nunito Fallback";
+  --font-inter: "Inter", "Rubik Hebrew", "Inter Fallback";
+}
 html[lang="he"] :is(h1, h2) {
   font-family: var(--font-hebrew-display), var(--font-nunito), var(--font-sans);
 }

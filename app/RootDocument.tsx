@@ -177,7 +177,7 @@ export function RootDocument({
         {/* Same-origin performance beacons must not receive query strings either. */}
         <meta name="referrer" content={marketing ? "strict-origin" : "no-referrer"} />
         <link rel="preload" as="font" type="font/woff2" crossOrigin="anonymous"
-          href={locale === "he" ? "/fonts/noto-sans-hebrew-hebrew.woff2"
+          href={locale === "he" ? "/fonts/rubik-hebrew.woff2"
             : marketing ? "/fonts/nunito-cyrillic.woff2" : "/fonts/inter-cyrillic.woff2"} />
         {locale === "he" && marketing && <link rel="preload" as="font" type="font/woff2" crossOrigin="anonymous"
           href="/fonts/fredoka-hebrew.woff2" />}

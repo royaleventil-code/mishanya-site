@@ -208,7 +208,7 @@
 }
 .handwriting span:first-child { text-wrap: balance; animation: caption-in .26s ease-out; }
 .handwriting::after {
-  content:""; position:absolute; bottom:-.29em; width:2.2em; height:.46em;
+  content:""; position:absolute; bottom:-.72em; width:2.2em; height:.46em;
   inset-inline-start:34%; background:url('/album/pink.webp') right/106% 100% no-repeat; mix-blend-mode:multiply;
 }
 .handwriting svg { color:#ffb100; width:.8em; height:.8em; transform: rotate(16deg); flex-shrink:0; }
@@ -435,7 +435,7 @@
   .captionRow { height:max(4.5em,52px); gap:2%; }
   .handwriting { font-size:2.23em; margin-inline-start:9%; }
   .handwriting svg { display:none; }
-  .handwriting::after { bottom:-.15em; }
+  .handwriting::after { bottom:-.5em; }
   .controls button { width:42px; height:42px; border-width:1px; }
   .introEnd { padding-inline:4%; }
   .introEnd p, :global([dir="rtl"]) .introEnd p { font-size:clamp(1rem,4.32vw,1.25rem); max-width:21em; margin-inline:auto; line-height:1.27; }
