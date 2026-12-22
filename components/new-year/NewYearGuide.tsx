@@ -9,6 +9,9 @@ import s from "./new-year.module.css";
 
 const rub = (n: number) => n.toLocaleString("ru-RU").replace(/\u00a0/g, " ");
 
+// Keep "1 500 ₪" on one line in the visible price list.
+const nb = (t: string) => t.replace(/(\d) (\d)/g, "$1\u00a0$2").replace(/ ₪/g, "\u00a0₪");
+
 function optionLine(minutes: number | undefined, price: number, from?: boolean) {
   const time = minutes ? `${minutes} минут - ` : "";
   return `${time}${from ? "от " : ""}${rub(price)} ₪`;
@@ -82,13 +85,13 @@ export function NewYearGuideRu() {
         {visits.map((p) => (
           <li key={p.id}>
             <Link href={newYearPath("ru", p.id)}>{p.name.ru}</Link>
-            <span>{p.options.map((o) => optionLine(o.minutes, o.price, o.from) + (o.capacity ? ` (${o.capacity.ru})` : "")).join(" · ")}</span>
+            <span>{nb(p.options.map((o) => optionLine(o.minutes, o.price, o.from) + (o.capacity ? ` (${o.capacity.ru})` : "")).join(" · "))}</span>
           </li>
         ))}
         {greeting && (
           <li>
             <Link href={newYearPath("ru", greeting.id)}>{greeting.name.ru}</Link>
-            <span>{rub(greeting.options[0].price)} ₪ за ролик</span>
+            <span>{nb(`${rub(greeting.options[0].price)} ₪ за ролик`)}</span>
           </li>
         )}
       </ul>
