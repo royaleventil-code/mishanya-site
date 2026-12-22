@@ -42,7 +42,7 @@ const TITLE_DISAMBIGUATION: Record<string, Record<Locale, string>> = {
 function programDescription(locale: Locale, title: string, tagline: string | undefined, durationLabel: string, priceLabel: string): string {
   if (locale === "he") {
     // Короткий вариант шапки: полный «מבית מישניה בארץ הפלאות» давал description >170 зн.
-    return `"${title}" - תוכנית יום הולדת לילדים של מישניה. ${tagline ? `${tagline}. ` : ""}${durationLabel}, ${priceLabel}. דמויות, מופעים והזמנה מהירה ב־WhatsApp.`;
+    return `"${title}" - תוכנית יום הולדת לילדים של מישניה. ${tagline ? `${tagline}. ` : ""}${durationLabel}, ${priceLabel}. דמויות, מופעים והזמנה מהירה בוואטסאפ.`;
   }
   return `«${title}» - программа детского праздника от Мишани. ${tagline ? `${tagline}. ` : ""}${durationLabel}, ${priceLabel}. Герои, шоу и быстрый заказ в WhatsApp.`;
 }

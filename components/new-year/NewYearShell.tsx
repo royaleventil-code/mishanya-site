@@ -11,7 +11,7 @@ export function NewYearShell({ locale, programId, children }: { locale: Locale; 
   const isVideoGreeting = programId === NEW_YEAR_VIDEO_GREETING_ID;
   return <main id="main" className={`${s.page} ${programId ? s.detailPage : ""} ${isVideoGreeting ? s.greetingPage : ""}`}>
     <header className={s.header}>
-      <Link href={`/${locale}`} className={s.brand} aria-label={he ? "מישניה בארץ הפלאות — ראשי" : "Мишаня в Стране Чудес — главная"}>
+      <Link href={`/${locale}`} className={s.brand} aria-label={he ? "מישניה בארץ הפלאות - ראשי" : "Мишаня в Стране Чудес — главная"}>
         <img src={he ? "/logo-he.png" : "/logo-ru.png"} width="104" height="104" alt={he ? "מישניה בארץ הפלאות" : "Мишаня в Стране Чудес"} />
       </Link>
       <nav className={isVideoGreeting ? s.greetingNav : s.desktopNav} aria-label={he ? "ניווט" : "Навигация"}>
