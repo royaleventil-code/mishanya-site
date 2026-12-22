@@ -8,6 +8,7 @@ import { MarketingEvents } from "@/components/MarketingEvents";
 import { MarketingPixels } from "@/components/MarketingPixels";
 import { A11Y_BOOT_SCRIPT } from "@/lib/a11y";
 import type { Locale } from "@/lib/i18n";
+import { LANGUAGE_AUTO_SCRIPT } from "@/lib/language-auto";
 import { LOCALE_CONFIG } from "@/lib/i18n";
 import { getDictionary } from "@/lib/dictionaries";
 import { GOOGLE_PLACE_URL } from "@/lib/google-reviews";
@@ -181,6 +182,8 @@ export function RootDocument({
       </head>
       <body className="min-h-screen antialiased">
         <DocumentBootScripts>
+          {/* До аналитики: заход засчитывается один раз, уже на нужном языке */}
+          {marketing && locale === "ru" && <script dangerouslySetInnerHTML={{ __html: LANGUAGE_AUTO_SCRIPT }} />}
           {marketing && <script dangerouslySetInnerHTML={{ __html: GOOGLE_TAG_MANAGER_EVENT_BRIDGE_SCRIPT }} />}
           {marketing && <script dangerouslySetInnerHTML={{ __html: GOOGLE_TAG_MANAGER_BOOT_SCRIPT }} />}
           {/* Восстанавливает включённые режимы доступности до первой отрисовки */}
