@@ -208,7 +208,7 @@
 }
 .handwriting span:first-child { text-wrap: balance; animation: caption-in .26s ease-out; }
 .handwriting::after {
-  content:""; position:absolute; bottom:-.72em; width:2.2em; height:.46em;
+  content:""; position:absolute; bottom:-.42em; width:2.2em; height:.46em;
   inset-inline-start:34%; background:url('/album/pink.webp') right/106% 100% no-repeat; mix-blend-mode:multiply;
 }
 .handwriting svg { color:#ffb100; width:.8em; height:.8em; transform: rotate(16deg); flex-shrink:0; }
