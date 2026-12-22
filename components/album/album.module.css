@@ -340,6 +340,8 @@
 :global([dir="rtl"]) .headline { line-height:.93; font-size:min(7.2vw,6.65rem); letter-spacing:-.018em; transform:rotate(1deg); -webkit-text-stroke:.004em; }
 :global([dir="rtl"]) .headline > span:not(:last-child) { transform:none; }
 :global([dir="rtl"]) .headline em { letter-spacing:0; }
+/* У рукописного Caveat нет иврита: «!» брался из него и наезжал на букву. */
+:global([dir="rtl"]) .handwriting { font-family:var(--font-hebrew-display), var(--font-nunito), sans-serif; font-weight:600; letter-spacing:0; }
 :global([dir="rtl"]) .introEnd p { max-width:17.3em; text-wrap:balance; }
 :global([dir="rtl"]) .rating::after { transform:scaleX(-1); }
 :global([dir="rtl"]) .book { transform: scaleX(-1); }

@@ -179,6 +179,8 @@ export function RootDocument({
         <link rel="preload" as="font" type="font/woff2" crossOrigin="anonymous"
           href={locale === "he" ? "/fonts/noto-sans-hebrew-hebrew.woff2"
             : marketing ? "/fonts/nunito-cyrillic.woff2" : "/fonts/inter-cyrillic.woff2"} />
+        {locale === "he" && marketing && <link rel="preload" as="font" type="font/woff2" crossOrigin="anonymous"
+          href="/fonts/fredoka-hebrew.woff2" />}
       </head>
       <body className="min-h-screen antialiased">
         <DocumentBootScripts>

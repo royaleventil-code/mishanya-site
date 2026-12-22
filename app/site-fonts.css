@@ -1,3 +1,13 @@
+/* Заголовки на иврите: круглый, под стать Nunito. Только ивритские знаки, цифры и латиница - Nunito. */
+@font-face {
+  font-family: "Fredoka Hebrew";
+  font-style: normal;
+  font-weight: 600 700;
+  font-display: swap;
+  src: url("/fonts/fredoka-hebrew.woff2") format("woff2");
+  unicode-range: u+0307-0308, u+0590-05ff, u+200c-2010, u+20aa, u+25cc, u+fb1d-fb4f;
+}
+
 @font-face {
   font-family: "Inter";
   font-style: normal;
@@ -244,6 +254,7 @@
 :root {
   --font-inter: "Inter", "Inter Fallback";
   --font-hebrew: "Noto Sans Hebrew", "Noto Sans Hebrew Fallback";
+  --font-hebrew-display: "Fredoka Hebrew", "Noto Sans Hebrew", "Noto Sans Hebrew Fallback";
   --font-display: "Lilita One", "Lilita One Fallback", sans-serif;
   --font-nunito: "Nunito", "Nunito Fallback";
   --font-winter-hand: "Caveat", "Caveat Fallback";

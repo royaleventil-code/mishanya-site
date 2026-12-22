@@ -413,6 +413,11 @@ html.a11y-links a * {
 
 /* --- Читаемый шрифт: без декоративных гарнитур --- */
 html.a11y-readable body,
+/* В рукописном Caveat нет иврита, а его «!» наезжает на ивритские буквы. */
+html[lang="he"] { --font-winter-hand: var(--font-hebrew-display), var(--font-nunito); }
+html[lang="he"] :is(h1, h2) {
+  font-family: var(--font-hebrew-display), var(--font-nunito), var(--font-sans);
+}
 html.a11y-readable h1,
 html.a11y-readable h2,
 html.a11y-readable h3,
