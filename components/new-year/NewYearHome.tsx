@@ -5,6 +5,7 @@ import { siteUrl } from "@/lib/seo";
 import { whatsappLink } from "@/lib/whatsapp";
 import type { Locale } from "@/lib/i18n";
 import { NewYearShell } from "./NewYearShell";
+import { NewYearGuideRu } from "./NewYearGuide";
 import { NewYearReview, PastCelebrations, WinterPhoto } from "./NewYearMedia";
 import s from "./new-year.module.css";
 
@@ -24,8 +25,8 @@ export function NewYearHome({ locale }: { locale: Locale }) {
     <section className={s.hero}>
       <div className={s.heroCopy}>
         <p className={s.eyebrow}><Snowflake size={15} aria-hidden />{he ? "חוגגים נובי גוד" : "Время верить в чудеса"}</p>
-        <h1>{he ? "תנו לילדים" : "Подарите детям"}<em>{he ? "אגדת חורף" : "зимнюю сказку"}</em></h1>
-        <p className={s.heroSubtitle}>{he ? "תוכניות השנה החדשה בישראל" : "Новогодние программы в Израиле"}</p>
+        <h1>{he ? "תנו לילדים " : "Дед Мороз на дом "}<em>{he ? "אגדת חורף" : "в Израиле"}</em></h1>
+        <p className={s.heroSubtitle}>{he ? "תוכניות השנה החדשה בישראל" : "Подарите детям зимнюю сказку: новогодние программы с выездом"}</p>
         <a className={s.heroAction} href="#programs">{he ? "לבחירת תוכנית" : "Выбрать свою сказку"}<ArrowRight size={18} className={s.directional} aria-hidden /></a>
       </div>
       <div className={s.heroScene}>
@@ -72,6 +73,7 @@ export function NewYearHome({ locale }: { locale: Locale }) {
     <div className={s.homeProof}>
       <PastCelebrations locale={locale} />
       <NewYearReview locale={locale} />
+      {!he && <NewYearGuideRu />}
       <section className={s.help}>
         <h2>{he ? "נבחר ביחד?" : "Выберем вместе?"}</h2>
         <p>{he ? "ספרו לנו על החגיגה. נעזור לבחור תוכנית ונדבר על התאריך והעיר בוואטסאפ." : "Расскажите о своём празднике. Поможем с программой, а дату, время и город обсудим в переписке."}</p>

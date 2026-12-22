@@ -61,7 +61,7 @@ export function CatalogTools({ locale, title, query, change, count, showQuests, 
   const heroQuery = query.hero ? qs : "";
   const heading = audience ? title : browsing ? (he ? "בחירת דמות" : "Выберите героя")
     : requestedHero ? (he ? "תוכניות עם הדמות" : "Программы с героем")
-    : shows ? (he ? "מופעים לילדים" : "Шоу для детей") : (he ? "תוכניות ומחירים" : "Программы и цены");
+    : shows ? (he ? "מופעים לילדים" : "Шоу для детей") : (he ? "הפעלות ליום הולדת ומחירים" : "Программы и цены");
   return (
     <div className={s.tools}>
       <div className={s.top} data-album-enter="">

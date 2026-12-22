@@ -23,7 +23,7 @@ import { getLocalizedProgramById } from "@/lib/localized-data";
 import { createPageMetadata, siteUrl } from "@/lib/seo";
 import { whatsappLink } from "@/lib/whatsapp";
 import { NewYearHome } from "@/components/new-year/NewYearHome";
-import { NEW_YEAR_HERO_PHOTO, NEW_YEAR_PHOTO_SIZE, NEW_YEAR_PROGRAMS } from "@/data/new-year";
+import { NEW_YEAR_HERO_PHOTO, NEW_YEAR_PHOTO_SIZE, NEW_YEAR_PROGRAMS, NEW_YEAR_VIDEO_GREETING_ID } from "@/data/new-year";
 
 type Props = {
   params: Promise<{ locale: string; holiday: string }>;
@@ -72,9 +72,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (holidayId === "new-year") {
     const [imageWidth, imageHeight] = NEW_YEAR_PHOTO_SIZE[NEW_YEAR_HERO_PHOTO];
     const fromPrice = Math.min(...NEW_YEAR_PROGRAMS.flatMap((program) => program.options.map((option) => option.price)));
+    const visitFrom = Math.min(...NEW_YEAR_PROGRAMS.filter((program) => program.id !== NEW_YEAR_VIDEO_GREETING_ID).flatMap((program) => program.options.map((option) => option.price)));
     return createPageMetadata({
-      title: locale === "ru" ? `Новогодние программы 2027 в Израиле от ${fromPrice} ₪ | Мишаня` : `תוכניות נובי גוד 2027 בישראל החל מ־${fromPrice} ₪ | מישניה`,
-      description: locale === "ru" ? "Именное видеопоздравление от Деда Мороза и выездные новогодние программы со Снегурочкой, Олафом и Гринчем. Фото, отзывы и цены." : "ברכת וידאו אישית מדד מורוז והופעות נובי גוד עם סנגורוצ׳קה, אולף והגרינץ׳. תמונות, חוות דעת ומחירים.",
+      title: locale === "ru" ? `Дед Мороз на дом в Израиле - от ${visitFrom} ₪ | Мишаня` : `תוכניות נובי גוד 2027 בישראל החל מ־${fromPrice} ₪ | מישניה`,
+      description: locale === "ru" ? `Дед Мороз на дом в Израиле от ${visitFrom} ₪: один или со Снегурочкой, Олафом, Гринчем. Именное видеопоздравление ${fromPrice} ₪. Цены, города, фото и отзывы.` : "ברכת וידאו אישית מדד מורוז והופעות נובי גוד עם סנגורוצ׳קה, אולף והגרינץ׳. תמונות, חוות דעת ומחירים.",
       path: `/${locale}/holiday/new-year`, locale,
       image: `/new-year/${NEW_YEAR_HERO_PHOTO}-1000.webp`, imageWidth, imageHeight,
     });

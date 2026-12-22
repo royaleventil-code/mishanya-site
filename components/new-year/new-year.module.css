@@ -104,6 +104,20 @@
 .reviewCard time { color: var(--winter-muted); font-size: 12px; }
 .reviewExcerpt { margin: 0 16px 16px; font-size: 16px; line-height: 1.55; text-align: left; }
 .reviewCard img { display: block; width: calc(100% - 20px); max-width: 691px; height: auto; margin: 0 auto 12px; }
+.guide { max-width: 720px; margin: 44px auto 0; color: var(--winter-ink); }
+.guide h2 { font-size: 26px; line-height: 1.2; font-weight: 800; text-wrap: balance; }
+.guide h3 { font-size: 18px; font-weight: 800; margin-top: 26px; }
+.guide p { color: var(--winter-muted); margin-top: 10px; line-height: 1.6; }
+.guide a { color: #1d5284; font-weight: 700; text-underline-offset: 3px; transition: color 160ms ease; }
+.guide a:hover { color: #0c3a63; text-decoration: underline; }
+.guidePrices { margin-top: 12px; border-radius: 18px; background: #ffffffb3; border: 1px solid #1d528414; overflow: hidden; }
+.guidePrices li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 11px 16px; border-top: 1px solid #1d528414; }
+.guidePrices li:first-child { border-top: 0; }
+.guidePrices span { color: var(--winter-muted); font-size: 14px; }
+.guideCities { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; }
+.guideFaq { margin-top: 12px; display: grid; gap: 14px; }
+.guideFaq dt { font-weight: 800; }
+.guideFaq dd { margin: 4px 0 0; color: var(--winter-muted); line-height: 1.55; }
 .help { text-align: center; max-width: 510px; margin: 40px auto 0; }
 .help > p { color: var(--winter-muted); margin: 12px 0 20px; }
 .whatsapp { display: flex; gap: 13px; justify-content: center; align-items: center; background: #128844; color: #fff; border-radius: 999px; min-height: 62px; padding: 14px 21px; font-weight: 800; font-size: 17px; line-height: 1.2; text-align: center; text-wrap: balance; box-shadow: 0 8px 24px #07733b19; transition: transform 100ms ease, background 180ms ease; }
