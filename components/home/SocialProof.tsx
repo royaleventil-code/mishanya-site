@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Heart } from "lucide-react";
-import { GOOGLE_PLACE_URL, googleReviews } from "@/lib/google-reviews";
+import { FACEBOOK_REVIEWS_URL, GOOGLE_PLACE_URL, facebookReviews, googleReviews } from "@/lib/google-reviews";
 import { localePath, type Locale } from "@/lib/i18n";
 import a from "@/components/album/album.module.css";
 import s from "@/components/album/story.module.css";
@@ -43,6 +43,7 @@ export function SocialProof({ locale = "ru" }: { locale?: Locale }) {
             {he ? "עוד המלצות" : "Ещё отзывы родителей"}
           </Link>
           <a href={GOOGLE_PLACE_URL} target="_blank" rel="noreferrer">{googleReviews[locale].cta}</a>
+          <a href={FACEBOOK_REVIEWS_URL} target="_blank" rel="noreferrer">{facebookReviews[locale].cta}</a>
         </div>
       </div>
     </section>

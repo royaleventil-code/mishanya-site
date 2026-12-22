@@ -113,6 +113,9 @@
   letter-spacing: -.02em;
 }
 .rating:hover { background-color: #ffdf83; }
+.ratings { display: flex; flex-wrap: wrap; gap: .55em .8em; width: fit-content; }
+.ratingFacebook svg { width: 1.3em; height: 1.3em; flex: none; color: #1877f2; }
+.ratings .ratingFacebook::after { content: none; }
 .stars { display: flex; color: #ffae00; }
 .stars svg { width: 1.1em; height: 1.1em; }
 .rating::after, .title::before, .title::after {
@@ -407,6 +410,7 @@
   }
   .rating { font-size:clamp(.8rem,3.38vw,1rem); padding:.52em .93em; }
   .rating::after { font-size:.8em; top:-1em; }
+  .ratings { justify-content:center; margin-inline:auto; gap:7px; }
   .headline, :global([dir="rtl"]) .headline {
     font-size: min(8.82vw,3.12rem); line-height:1.012; margin:.4em auto .81em; letter-spacing:-.023em;
   }

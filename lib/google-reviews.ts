@@ -20,3 +20,12 @@ export const googleReviews = {
   ru: reviewText(`${russianReviewNoun(count)} в Google`, rating.toFixed(1).replace(".", ","), "Отзывы в Google"),
   he: reviewText("ביקורות ב־Google", rating.toFixed(1), "ביקורות ב־Google"),
 };
+
+// Public Facebook page «Страна Чудес», checked 2026-12-22: «Рекомендовали: 100 % (771)».
+export const FACEBOOK_REVIEWS_URL = "https://www.facebook.com/royaleventisrael/reviews";
+const facebookCount = 771;
+
+export const facebookReviews = {
+  ru: { score: "100%", caption: `рекомендуют · ${facebookCount} ${russianReviewNoun(facebookCount)} в Facebook`, cta: "Отзывы в Facebook" },
+  he: { score: "100%", caption: `ממליצים · ${facebookCount} ביקורות ב־Facebook`, cta: "ביקורות ב־Facebook" },
+};
