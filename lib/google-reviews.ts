@@ -1,6 +1,6 @@
-// Public Google Maps listing, checked 2026-12-14. Refresh both figures together.
+// Public Google Maps listing, checked 2026-12-22 (audit). Refresh both figures together.
 export const GOOGLE_PLACE_URL = "https://www.google.com/maps/place/?q=place_id:ChIJcVYXCzq3HRURZpNp45P8WLY";
-const count = 284;
+const count = 287;
 const rating = 5.0;
 
 function russianReviewNoun(n: number) {

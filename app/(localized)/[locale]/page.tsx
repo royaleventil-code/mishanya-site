@@ -16,7 +16,7 @@ export async function generateMetadata({
   return createPageMetadata({
     title:
       locale === "he"
-        ? `${dict.brand.name} - הפעלות וימי הולדת לילדים בישראל`
+        ? `הפעלות ליום הולדת לילדים בכל הארץ | ${dict.brand.name}`
         : `${SITE_NAME} - аниматоры и детские праздники в Израиле`,
     description: dict.brand.siteDescription,
     path: `/${locale}`,
