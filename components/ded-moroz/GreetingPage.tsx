@@ -18,7 +18,7 @@ export function GreetingPage({ price }: { price: number | null }) {
         <WinterPhoto name="video-greeting-book" alt="Дед Мороз, Снегурочка и Мишаня с волшебной книгой" sizes="(min-width: 820px) 345px, 90vw" />
         <div><h2>Видеопоздравление от Деда Мороза</h2>
           {price && <p className={s.asidePrice}><bdi>{price} ₪</bdi> за готовый ролик</p>}
-          <p className={s.time}><Clock3 size={17} aria-hidden />1-2 рабочих дня</p>
+          <p className={s.time}><Clock3 size={17} aria-hidden />До 24 часов после оплаты</p>
         </div>
       </aside>
     </main>

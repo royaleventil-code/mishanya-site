@@ -195,7 +195,7 @@ export function OrderForm({ staff }: FormProps) {
   if (receipt) return <section className={s.card + " " + s.receipt}>
     <CircleCheck size={36} aria-hidden /><Heading ref={title} tabIndex={-1}>Спасибо, заказ принят!</Heading>
     <p>Номер заказа <strong>{receipt.order_id}</strong></p>
-    <p>Срок изготовления — <strong>1-2 рабочих дня после оплаты</strong>.</p>
+    <p>Срок изготовления — <strong>до 24 часов после оплаты</strong>.</p>
     <p>Реквизиты для оплаты отправим в WhatsApp на номер, который вы указали.</p>
     {!receipt.repeat_of && <button type="button" className={s.secondVideo}
       onClick={() => restart(readSecondVideoReference(receipt.requestKey) ?? receipt.order_id)}>

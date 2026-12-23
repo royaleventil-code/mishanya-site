@@ -32,7 +32,7 @@ const giftGiving = copy("Вручение ваших подарков Дедом
 
 export const NEW_YEAR_VIDEO_GREETING_ID = "video-greeting";
 export const newYearWhatsAppLabel = copy("Узнать подробности в WhatsApp", "לפרטים בוואטסאפ");
-export const greetingTurnaround = copy("1-2 рабочих дня", "\u20661-2\u2069 ימי עסקים");
+export const greetingTurnaround = copy("24 часов", "24 שעות");
 
 // Source: presentation 2026, superseded by Sergey's direct corrections.
 // On 2026-10-18 Sergey confirmed Arthur's solo offers: 20 min / 800 ₪ and 30 min / 1000 ₪.
