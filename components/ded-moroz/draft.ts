@@ -2,7 +2,7 @@ import { counts, newChild, newDraft, normalizeSelectedCity, readSecondVideoRefer
 import { newOrderKey } from "./orderKey";
 
 export const draftKey = "mishanya-ded-moroz-v1";
-export type Photo = { blob: Blob; width: number; height: number };
+export type Photo = { original: Blob; preview: Blob; width: number; height: number };
 export type Photos = Record<string, Photo>;
 export type Saved = { data: Draft; step: number; key: string; legacy: boolean; repeatKey?: string };
 export function loadText(): Saved {

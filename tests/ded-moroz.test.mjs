@@ -139,6 +139,7 @@ test("small, panoramic and vertical photos in different formats retain the whole
   for (const [i, slot] of photoSlots(draft(1).children).entries()) {
     const meta = await sharp(await store.photo(order.order_id, slot.file)).metadata();
     assert.deepEqual([meta.width, meta.height, meta.format], [...inputs[i].slice(0, 2), "jpeg"]);
+    assert.deepEqual(await store.original(order.order_id, slot.file), [slot.file.replace(".jpg", "." + inputs[i][2]), files[i]]);
   }
 });
 test("orders for one to four children reach matching folders and survive a retry", async t => {
@@ -156,11 +157,12 @@ test("orders for one to four children reach matching folders and survive a retry
     assert.equal(data.children_count,count);
     assert.equal(data.shared_fact, d.shared_fact);
     assert.equal("request_id" in data,false);
-    assert.deepEqual((await readdir(folder)).sort(), ["order.json",...files].sort());
+    assert.deepEqual((await readdir(folder)).sort(), ["order.json", ...files.flatMap(file => ["preview-" + file, file.replace(".jpg", ".png")])].sort());
+    for (const [i, file] of files.entries()) assert.deepEqual(await readFile(path.join(folder, file.replace(".jpg", ".png"))), photos[i]);
     assert.equal(data.children[0].facts.length, count <= 2 ? 1 : 0);
     await store.update(first.order_id,{payment_reported:"Bit"}); await store.update(first.order_id,{status:"cancelled"});
     assert.equal((await store.read(first.order_id)).status,"cancelled");
-    const archive=zipFiles([["order.json",await readFile(path.join(folder,"order.json"))]]);
+    const archive=await zipFiles([["order.json",await readFile(path.join(folder,"order.json"))]]);
     assert.equal(archive.readUInt32LE(0),0x04034b50); assert.equal(archive.readUInt32LE(archive.length-22),0x06054b50);
     await assert.rejects(store.photo(first.order_id,"../order.json"), /не найдено/);
   }
@@ -221,7 +223,9 @@ test("changing family size requires new photos and keeps the current order if on
   assert.equal(saved.amount_ils, 160);
   assert.equal(saved.shared_fact, "Вместе построили домик");
   const after = await store.archive(id);
-  assert.deepEqual(after.files.map(([name]) => name), ["child1_1.jpg", "child2_1.jpg", "child3_1.jpg", "family.jpg"]);
+  assert.deepEqual(after.files.map(([name]) => name), ["child1_1.jpg", "child2_1.png", "child3_1.jpg", "family.png"]);
+  assert.deepEqual(after.files[0][1], replacement);
+  assert.deepEqual(after.files[2][1], replacement);
   assert.notDeepEqual(after.files[0][1], before.files[0][1]);
   assert.deepEqual(after.files[3][1], before.files[2][1]);
   await assert.rejects(store.edit(id, "initial", edits, new Map()), { status: 409 });

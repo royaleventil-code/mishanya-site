@@ -2,6 +2,7 @@ import { orderCodePattern, orderEditConflict, orderFromDraft, orderPhotoPattern,
 import { readOrderAttribution } from "./ded-moroz-attribution.ts";
 import { videoGreetingPrice } from "./ded-moroz-pricing.js";
 import { decryptPayload, encryptPayload, phoneHash } from "./gift-core.js";
+import { archiveMetadata, originalFilename, originalPartBytes, photoExtension } from "./ded-moroz-originals.js";
 
 const hour = 3_600_000;
 const photoPartBytes = 192 * 1024;
@@ -41,11 +42,15 @@ async function photoKey(env) {
   return crypto.subtle.importKey("raw", digest, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
 
-async function writePhoto(db, key, upload, name, file) {
+async function encryptPhoto(key, upload, name, data) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const algorithm = { name: "AES-GCM", iv, additionalData: photoContext(upload, name) };
-  const encrypted = await crypto.subtle.encrypt(algorithm, key, await file.arrayBuffer());
-  const bytes = new Blob([iv, encrypted]);
+  const encrypted = await crypto.subtle.encrypt(algorithm, key, data);
+  return new Blob([iv, encrypted]);
+}
+
+async function writePhoto(db, key, upload, name, file) {
+  const bytes = await encryptPhoto(key, upload, name, await file.arrayBuffer());
   const insert = db.prepare("INSERT INTO dm_order_photo_parts (upload_id, filename, part, content) VALUES (?, ?, ?, ?)");
   for (let offset = 0; offset < bytes.size; offset += photoPartBytes) {
     const part = await bytes.slice(offset, offset + photoPartBytes).arrayBuffer();
@@ -53,7 +58,79 @@ async function writePhoto(db, key, upload, name, file) {
   }
 }
 
-export async function saveOrder(env, draft, key, files, now = new Date(), repeatKey, attribution) {
+const ticketKey = env => "ded-moroz:upload:" + env.GIFT_DATA_SECRET;
+const originalKey = name => "original:" + name;
+const incomplete = () => orderError("Фотографии загрузились не полностью. Отправьте форму ещё раз.");
+
+async function pendingUpload(db, previous) {
+  const upload = (previous ? photoEncryptionId(previous) + ":" : "") + crypto.randomUUID();
+  const expires = Date.now() + 24 * hour;
+  await db.prepare("INSERT INTO dm_photo_uploads (upload_id, expires_at) VALUES (?, ?)").bind(upload, expires).run();
+  return { upload, expires };
+}
+
+// A ticket is issued only after the form or staff session is verified. It grants
+// append-only access to the specified slots of one temporary, expiring upload.
+export async function beginOriginals(env, raw, allowed, scope, previous) {
+  let input;
+  try { input = JSON.parse(raw); } catch { throw incomplete(); }
+  if (!input || typeof input !== "object" || !Object.keys(input).length) throw incomplete();
+  const originals = {};
+  for (const [name, info] of Object.entries(input)) {
+    if (!allowed.includes(name) || !Number.isSafeInteger(info?.size) || info.size < 1 ||
+        typeof info.ext !== "string" || !/^[a-z0-9]{2,6}$/.test(info.ext)) throw incomplete();
+    originals[name] = { size: info.size, ext: info.ext };
+  }
+  if (!previous && Object.keys(originals).length !== allowed.length) throw incomplete();
+  const pending = await pendingUpload(env.GIFT_DB, previous);
+  return encryptPayload({ ...pending, originals, scope }, ticketKey(env));
+}
+
+async function readTicket(env, ticket) {
+  if (typeof ticket !== "string" || ticket.length > 4096) throw incomplete();
+  const data = await decryptPayload(ticket, ticketKey(env)).catch(() => null);
+  if (!data || data.expires <= Date.now()) throw incomplete();
+  return data;
+}
+
+export async function uploadOriginalPart(env, ticket, name, part, data) {
+  const { upload, expires, originals } = await readTicket(env, ticket);
+  const info = originals[name];
+  if (!orderPhotoPattern.test(name) || !info || !Number.isSafeInteger(part) || part < 0 ||
+      !data.byteLength || data.byteLength !== Math.min(originalPartBytes, info.size - part * originalPartBytes) ||
+      (part === 0 && photoExtension(new Uint8Array(data)) !== info.ext)) throw incomplete();
+  const key = originalKey(name);
+  const bytes = await encryptPhoto(await photoKey(env), upload, key + ":" + part, data);
+  // Retrying a lost response must never replace an accepted part or revive a closed upload.
+  await env.GIFT_DB.prepare(
+    "INSERT INTO dm_order_photo_parts (upload_id, filename, part, content) " +
+    "SELECT upload_id, ?, ?, ? FROM dm_photo_uploads WHERE upload_id = ? AND expires_at = ? " +
+    "ON CONFLICT DO NOTHING",
+  ).bind(key, part, await bytes.arrayBuffer(), upload, expires).run();
+}
+
+export async function finishOriginals(env, ticket, names, scope) {
+  const { upload, expires, originals, scope: expected } = await readTicket(env, ticket);
+  if (scope !== expected || names.length !== Object.keys(originals).length || names.some(name => !originals[name])) throw incomplete();
+  const db = env.GIFT_DB;
+  const { results } = await db.prepare(
+    "SELECT filename, COUNT(*) AS parts, SUM(length(content)) AS bytes FROM dm_order_photo_parts WHERE upload_id = ? GROUP BY filename",
+  ).bind(upload).all();
+  for (const name of names) {
+    const stored = results.find(row => row.filename === originalKey(name));
+    const size = originals[name].size;
+    // Each unique, in-range part includes a 12-byte IV and a 16-byte authentication tag.
+    if (stored?.parts !== Math.ceil(size / originalPartBytes) || stored.bytes !== size + stored.parts * 28) throw incomplete();
+  }
+  // Claim once. Outstanding retries cannot add more parts while the order is being committed.
+  const claimed = await db.prepare(
+    "UPDATE dm_photo_uploads SET expires_at = ? WHERE upload_id = ? AND expires_at = ? RETURNING upload_id",
+  ).bind(Date.now() + hour, upload, expires).first();
+  if (!claimed) throw incomplete();
+  return { upload, originals };
+}
+
+export async function saveOrder(env, draft, key, files, now = new Date(), repeatKey, attribution, pending) {
   const existing = await findOrderByRequest(env, key);
   if (existing) return existing;
 
@@ -78,12 +155,11 @@ export async function saveOrder(env, draft, key, files, now = new Date(), repeat
   if (repeatKey && (!first || first.repeat_of)) throw orderError(secondVideoUnavailable, 409);
   const season = new Intl.DateTimeFormat("en", { year: "numeric", timeZone: "Asia/Jerusalem" }).format(now);
   const order = orderFromDraft(draft, "", now, first ? code(first) : undefined);
+  if (pending) order.originals = pending.originals;
   const payload = await encryptPayload(order, storageKey(env));
   const db = env.GIFT_DB;
-  const upload = crypto.randomUUID();
+  const { upload } = pending ?? await pendingUpload(db);
   const cipher = await photoKey(env);
-  await db.prepare("INSERT INTO dm_photo_uploads (upload_id, expires_at) VALUES (?, ?)")
-    .bind(upload, +now + 24 * hour).run();
   const forgetPending = db.prepare("DELETE FROM dm_photo_uploads WHERE upload_id = ? AND expires_at IS NOT NULL").bind(upload);
   try {
     const slots = orderPhotos(order);
@@ -160,10 +236,17 @@ export async function orderEditSnapshot(env, row) {
   };
 }
 
-export async function saveOrderDetails(env, row, order, replacements) {
+export async function saveOrderDetails(env, row, order, replacements, pending) {
   const db = env.GIFT_DB;
   const details = { ...order };
   delete details.attribution;
+  const kept = orderPhotos(order).map(slot => slot.file).filter(file => !replacements.has(file));
+  const originals = { ...pending?.originals };
+  for (const file of kept) {
+    if (order.originals?.[file]) originals[file] = order.originals[file];
+  }
+  if (Object.keys(originals).length) details.originals = originals;
+  else delete details.originals;
   const payload = await encryptPayload(details, storageKey(env));
   const update = upload => db.prepare(
     "UPDATE dm_orders SET payload_ciphertext = ?, amount_ils = ?, child_count = ?, photo_prefix = ? " +
@@ -175,20 +258,18 @@ export async function saveOrderDetails(env, row, order, replacements) {
     return toOrder(env, saved);
   }
 
-  const upload = photoEncryptionId(row.photo_prefix) + ":" + crypto.randomUUID();
-  await db.prepare("INSERT INTO dm_photo_uploads (upload_id, expires_at) VALUES (?, ?)")
-    .bind(upload, Date.now() + 24 * hour).run();
+  const { upload } = pending ?? await pendingUpload(db, row.photo_prefix);
   const forgetPending = db.prepare("DELETE FROM dm_photo_uploads WHERE upload_id = ? AND expires_at IS NOT NULL").bind(upload);
   try {
     const cipher = await photoKey(env);
     const uploads = await Promise.allSettled(Array.from(replacements, ([name, file]) => writePhoto(db, cipher, upload, name, file)));
     if (uploads.some(result => result.status === "rejected")) throw orderError("Не удалось сохранить новые фотографии. Попробуйте ещё раз.", 503);
-    const originals = orderPhotos(order).map(slot => slot.file).filter(file => !replacements.has(file));
-    const keep = originals.length ? [db.prepare(
+    const names = kept.flatMap(name => [name, originalKey(name)]);
+    const keep = names.length ? [db.prepare(
       "INSERT INTO dm_order_photo_parts (upload_id, filename, part, content) " +
       "SELECT ?, filename, part, content FROM dm_order_photo_parts WHERE upload_id = ? " +
-      "AND filename IN (" + originals.map(() => "?").join(", ") + ")",
-    ).bind(upload, row.photo_prefix, ...originals)] : [];
+      "AND filename IN (" + names.map(() => "?").join(", ") + ")",
+    ).bind(upload, row.photo_prefix, ...names)] : [];
     const [saved] = await db.batch([
       update(upload),
       ...keep,
@@ -247,14 +328,39 @@ export async function getOrderPhoto(env, row, name) {
   return readCurrentPhotos(env, row, current => readOrderPhoto(env, current, name));
 }
 
+async function* readOriginal(env, row, name, info) {
+  const key = await photoKey(env);
+  const select = env.GIFT_DB.prepare("SELECT content FROM dm_order_photo_parts WHERE upload_id = ? AND filename = ? AND part = ?");
+  for (let part = 0; part * originalPartBytes < info.size; part++) {
+    const stored = await select.bind(row.photo_prefix, originalKey(name), part).first();
+    if (!stored) throw incomplete();
+    const bytes = new Uint8Array(stored.content);
+    const algorithm = {
+      name: "AES-GCM", iv: bytes.subarray(0, 12),
+      additionalData: photoContext(row.photo_prefix, originalKey(name) + ":" + part),
+    };
+    const data = await crypto.subtle.decrypt(algorithm, key, bytes.subarray(12));
+    yield new Uint8Array(data);
+  }
+}
+
+export async function getOrderOriginal(env, row, name) {
+  const order = await toOrder(env, row);
+  if (!orderPhotos(order).some(slot => slot.file === name)) throw orderError("Фото не найдено.", 404);
+  const info = order.originals?.[name];
+  const source = info ? readOriginal(env, row, name, info) : new Uint8Array(await getOrderPhoto(env, row, name));
+  return [originalFilename(order, name), source];
+}
+
 export function orderArchiveEntries(env, row) {
   return readCurrentPhotos(env, row, async current => {
     const order = await toOrder(env, current);
-    delete order.attribution;
     const files = await Promise.all(orderPhotos(order).map(async slot => {
+      const info = order.originals?.[slot.file];
+      if (info) return [originalFilename(order, slot.file), readOriginal(env, current, slot.file, info)];
       const photo = await readOrderPhoto(env, current, slot.file);
       return [slot.file, new Uint8Array(photo)];
     }));
-    return [["order.json", encoder.encode(JSON.stringify(order, null, 2))], ...files];
+    return [["order.json", encoder.encode(JSON.stringify(archiveMetadata(order), null, 2))], ...files];
   });
 }

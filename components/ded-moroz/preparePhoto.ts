@@ -1,4 +1,3 @@
-import { preparedPhotoLimit } from "@/shared/ded-moroz";
 import { hasBlankPhotoEdge, incompletePhotoMessage, unreadablePhotoMessage } from "@/shared/ded-moroz-photo";
 import type { Photo } from "./draft";
 
@@ -12,9 +11,10 @@ async function loadImage(blob: Blob) {
   } finally { URL.revokeObjectURL(url); }
 }
 
-// Validate the actual compressed file that will be previewed, cached and sent.
+// Drafts saved before original uploads contain only a JPEG. Ask for the file again.
 export async function checkPreparedPhoto(photo: Photo) {
-  const image = await loadImage(photo.blob);
+  if (!photo.original?.size || !photo.preview?.size) throw new Error(unreadablePhotoMessage);
+  const image = await loadImage(photo.preview);
   if (image.naturalWidth !== photo.width || image.naturalHeight !== photo.height) throw new Error(unreadablePhotoMessage);
   const sample = document.createElement("canvas");
   sample.width = sample.height = 64;
@@ -26,12 +26,12 @@ export async function checkPreparedPhoto(photo: Photo) {
   if (hasBlankPhotoEdge(ctx.getImageData(0, 0, 64, 64).data, 64, 64, 4)) throw new Error(incompletePhotoMessage);
 }
 
-async function renderPhoto(source: ImageBitmap | HTMLImageElement, longSide = 2560): Promise<Photo> {
+async function renderPreview(source: ImageBitmap | HTMLImageElement) {
   const w = source instanceof HTMLImageElement ? source.naturalWidth : source.width;
   const h = source instanceof HTMLImageElement ? source.naturalHeight : source.height;
   if (!w || !h) throw new Error(unreadablePhotoMessage);
   // Fit the entire frame, including panoramas. Never enlarge a small original.
-  const scale = Math.min(1, longSide / Math.max(w, h));
+  const scale = Math.min(1, 640 / Math.max(w, h));
   const width = Math.max(1, Math.round(w * scale)), height = Math.max(1, Math.round(h * scale));
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -49,15 +49,10 @@ async function renderPhoto(source: ImageBitmap | HTMLImageElement, longSide = 25
         ctx.drawImage(source, 0, y * h / height, w, rows * h / height, 0, y, width, rows);
       }
     } else ctx.drawImage(source, 0, 0, width, height);
-    for (const quality of [0.9, 0.8, 0.67, 0.55]) {
-      const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/jpeg", quality));
-      if (blob?.size && blob.size <= preparedPhotoLimit) return { blob, width, height };
-    }
-    // A noisy frame may still exceed the storage budget at lower JPEG quality.
-    // Redraw from the original rather than asking the customer to resize it.
-    if (Math.max(width, height) <= 1) throw new Error(unreadablePhotoMessage);
+    const preview = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/jpeg", 0.9));
+    if (!preview?.size) throw new Error(unreadablePhotoMessage);
+    return { preview, width, height };
   } finally { canvas.width = canvas.height = 0; }
-  return renderPhoto(source, Math.floor(Math.max(width, height) * 0.75));
 }
 
 // Only fetch an extra decoder if this browser cannot open the original itself.
@@ -81,7 +76,7 @@ async function decodeCameraFile(blob: Blob): Promise<ImageBitmap> {
 }
 
 async function renderBitmap(bitmap: ImageBitmap) {
-  try { return await renderPhoto(bitmap); }
+  try { return await renderPreview(bitmap); }
   finally { bitmap.close(); }
 }
 
@@ -92,20 +87,21 @@ async function prepare(file: File) {
   if (blob.size !== file.size) throw new Error(incompletePhotoMessage);
   if (typeof createImageBitmap === "function") {
     try {
-      const photo = await renderBitmap(await createImageBitmap(blob));
+      const photo = { original: blob, ...await renderBitmap(await createImageBitmap(blob)) };
       await checkPreparedPhoto(photo);
       return photo;
     } catch { /* Retry with an independent decoder and a fresh canvas. */ }
   }
   const image = await loadImage(blob).catch(() => null);
-  const photo = image ? await renderPhoto(image) : await renderBitmap(
+  const preview = image ? await renderPreview(image) : await renderBitmap(
     await decodeCameraFile(blob).catch(() => { throw new Error(unreadablePhotoMessage); }),
   );
+  const photo = { original: blob, ...preview };
   await checkPreparedPhoto(photo);
   return photo;
 }
 
-// Keep at most one camera image and its full-size canvas in memory.
+// Decode one camera image at a time.
 let pending = Promise.resolve();
 export function preparePhoto(file: File) {
   const job = pending.then(() => prepare(file));

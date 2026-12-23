@@ -192,6 +192,7 @@ type LegacyOrder = Omit<NewOrder,"children_count"|"children"|"family_photo"|"sha
   children: LegacyChild[]; photos: Record<string,string>; ready_by?: string;
 };
 export type Order = (NewOrder | LegacyOrder) & {
+  originals?: Record<string, { ext: string; size: number }>;
   parents_words?: string; video_url?: string; payment_reported?: string; attribution?: OrderAttribution;
 };
 export function orderPhotos(order: Order): PhotoSlotInfo[] {

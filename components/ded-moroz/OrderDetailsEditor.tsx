@@ -6,7 +6,8 @@ import {
   counts, newChild, orderEditDraft, orderEditIssues, orderEditPhotos, orderEditSlots, orderPhotos,
   type Child, type Order, type OrderEditDraft,
 } from "@/shared/ded-moroz";
-import { apiIssue, PhotoSlot } from "./Photos";
+import { apiIssue, isLocalPreview, PhotoSlot } from "./Photos";
+import { submitPhotos } from "./uploadPhotos";
 import { ChildrenFields, FamilyFields, ParentWishField, TextField } from "./QuizFields";
 import type { Photos } from "./draft";
 import s from "./order-admin.module.css";
@@ -91,10 +92,9 @@ export function OrderDetailsEditor({ target, onSaved, onCancel }: {
     const data = new FormData();
     data.set("draft", JSON.stringify(draft));
     data.set("revision", snapshot.revision);
-    for (const name of replacements) data.set(name, uploads[name].blob, name);
     setSaving(true);
     try {
-      const res = await fetch(target + "/edit", { method: "PATCH", body: data });
+      const res = await submitPhotos(target + "/edit", "PATCH", data, uploads, [...replacements], isLocalPreview());
       if (!res.ok) throw new Error(await apiIssue(res));
       onSaved(await res.json());
     } catch (error) {

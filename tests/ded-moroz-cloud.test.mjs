@@ -8,6 +8,8 @@ import { newChild, newDraft, orderCabinetPath, orderEditDraft, orderPhotos, orde
 import { deliverOrderNotices } from "../shared/ded-moroz-notices.js";
 import { getOrderPhoto, saveOrder } from "../shared/ded-moroz-cloud.js";
 import { newStaffCredential } from "../shared/ded-moroz-staff.js";
+import { submitPhotos } from "../components/ded-moroz/uploadPhotos.ts";
+import { originalPartBytes } from "../shared/ded-moroz-originals.js";
 
 const origin = "https://mishanya-show.com";
 const api = origin + "/api/ded-moroz";
@@ -615,6 +617,103 @@ test("the Pages API saves a single complete order, protects access and preserves
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM dm_photo_uploads WHERE upload_id LIKE ?")
       .get(oldRow.photo_prefix + ":%").n, 0);
   });
+});
+
+test("the customer and staff forms keep exact originals through retries, ZIP export and partial edits", async t => {
+  const { env, db } = fixture(t);
+  const user = await newStaffCredential("staff");
+  env.DM_STAFF_ACCOUNTS = JSON.stringify({ [user.login]: user.verifier });
+  const client = (path, init, cookie = "") => onRequest({ env, request: new Request(new URL(path, origin), {
+    ...init, headers: { Origin: origin, "CF-Connecting-IP": "192.0.2.70", Cookie: cookie, ...init?.headers },
+  }) });
+  const login = await client(orderSessionPath, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(user),
+  });
+  const cookie = login.headers.get("Set-Cookie").split(";")[0];
+  const admin = (path, init) => client(path, init, cookie);
+  let checks = 0, lost = false;
+  t.mock.method(globalThis, "fetch", async (address, init) => {
+    if (address.startsWith("https://challenges.cloudflare.com")) {
+      checks++;
+      return Response.json({ success: init.body.get("response") === "pass", hostname: new URL(origin).hostname, action: "ded_moroz_order" });
+    }
+    const res = address.startsWith(orderCabinetPath) ? await admin(address, init) : await client(address, init);
+    if (!lost && address.endsWith("part=1")) {
+      lost = true;
+      throw new Error("Lost response after writing the second part");
+    }
+    return res;
+  });
+  const slots = photoSlots(draft.children).map(slot => slot.file);
+  const image = sharp({ create: { width: 2800, height: 500, channels: 3, background: "#6079ac" } });
+  const bytes = [
+    await image.clone().png({ compressionLevel: 0 }).toBuffer(),
+    await image.clone().withMetadata({ orientation: 6 }).jpeg({ quality: 97 }).toBuffer(),
+    await image.clone().webp().toBuffer(),
+  ];
+  assert.ok(bytes[0].length > 3 * originalPartBytes);
+  const photos = Object.fromEntries(slots.map((file, i) => [file, { original: new Blob([bytes[i]]), preview: familyJpeg }]));
+  const key = crypto.randomUUID();
+  const create = () => {
+    const form = new FormData();
+    form.set("key", key);
+    form.set("draft", JSON.stringify(draft));
+    form.set("turnstileToken", "pass");
+    return submitPhotos(upload, "POST", form, photos, slots, false);
+  };
+  const created = await create();
+  assert.equal(created.status, 201);
+  const { order_id } = await created.json();
+  assert.equal((await (await create()).json()).order_id, order_id);
+  assert.equal(checks, 1);
+  assert.ok(lost);
+  const target = orderCabinetPath + "/" + order_id;
+  const read = (file, suffix = "?original=1") => admin(target + "/" + file + suffix).then(r => r.arrayBuffer()).then(data => Buffer.from(data));
+  assert.equal((await client(target + "/" + slots[0] + "?original=1")).status, 401);
+  assert.deepEqual(await read(slots[0], ""), Buffer.from(await familyJpeg.arrayBuffer()));
+  for (const [i, file] of slots.entries()) assert.deepEqual(await read(file), bytes[i]);
+  const original = await admin(target + "/" + slots[0] + "?original=1");
+  assert.equal(original.headers.get("Content-Disposition"), 'attachment; filename="child1_1.png"');
+  await original.body.cancel();
+  const parts = db.prepare("SELECT content FROM dm_order_photo_parts WHERE filename = 'original:child1_1.jpg'").all();
+  assert.equal(parts.length, Math.ceil(bytes[0].length / originalPartBytes));
+  assert.ok(!Buffer.from(parts[0].content).includes(bytes[0].subarray(0, 64)));
+  const snapshot = await (await admin(target + "/edit")).json();
+  const edit = new FormData();
+  edit.set("revision", snapshot.revision);
+  edit.set("draft", JSON.stringify(orderEditDraft(snapshot.order)));
+  bytes[1] = await image.clone().tiff().toBuffer();
+  photos[slots[1]].original = new Blob([bytes[1]]);
+  const saved = await submitPhotos(target + "/edit", "PATCH", edit, photos, [slots[1]], false);
+  assert.equal(saved.status, 200);
+  const zip = await read("zip", "");
+  for (const [i, file] of slots.entries()) {
+    assert.deepEqual(await read(file), bytes[i]);
+    assert.ok(zip.includes(bytes[i]));
+  }
+  assert.ok(zip.includes('"child1_1.png"') && zip.includes('"child2_1.tiff"') && zip.includes('"family.webp"'));
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM dm_photo_uploads").get().n, 1);
+});
+
+test("a missing original, invalid ticket or incomplete part cannot publish an order", async t => {
+  const { env, db } = fixture(t);
+  t.mock.method(globalThis, "fetch", async () => Response.json({ success: true, hostname: new URL(origin).hostname, action: "ded_moroz_order" }));
+  const post = (address, body, headers) => onRequest({ env, request: new Request(address, {
+    method: "POST", body, headers: { Origin: origin, "CF-Connecting-IP": "192.0.2.72", ...headers },
+  }) });
+  const form = orderForm(crypto.randomUUID(), familyJpeg);
+  const slots = photoSlots(draft.children).map(slot => slot.file);
+  form.set("turnstileToken", "pass");
+  form.set("originals", JSON.stringify(Object.fromEntries(slots.map(name => [name, { size: familyJpeg.size, ext: "jpg" }]))));
+  const { ticket } = await (await post(upload + "?upload=begin", form)).json();
+  const part = (name, bytes, token = ticket) => post(api + "/photos?file=" + name + "&part=0", bytes, { "X-Photo-Upload": token });
+  assert.equal((await part(slots[0], familyJpeg, "bad")).status, 400);
+  assert.equal((await part(slots[0], familyJpeg.slice(0, 10))).status, 400);
+  assert.equal((await part("photo1.jpg", familyJpeg)).status, 400);
+  assert.equal((await part(slots[0], familyJpeg)).status, 204);
+  form.set("ticket", ticket);
+  assert.equal((await post(upload, form)).status, 400);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM dm_orders").get().n, 0);
 });
 
 test("large photos survive D1 chunking and a partial upload can be retried", async t => {

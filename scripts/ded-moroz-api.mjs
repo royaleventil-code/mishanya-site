@@ -1,6 +1,7 @@
 import { orderPattern, problem, zipFiles } from "./ded-moroz-files.mjs";
 import { readOrderAttribution } from "../shared/ded-moroz-attribution.ts";
-import { allDraftIssues, maxPhotos, orderPhotoPattern, orderSessionPath, orderStaffPath, photoSlots, preparedPhotoLimit, readOrderEditDraft, readOrderPatch, readSecondVideoReference, secondVideoUnavailable } from "../shared/ded-moroz.ts";
+import { allDraftIssues, orderPhotoPattern, orderSessionPath, orderStaffPath, photoSlots, readOrderEditDraft, readOrderPatch, readSecondVideoReference, secondVideoUnavailable } from "../shared/ded-moroz.ts";
+import { archiveMetadata } from "../shared/ded-moroz-originals.js";
 
 async function body(req, limit) {
   const parts = []; let size = 0;
@@ -15,10 +16,16 @@ const sendJson = (res, status, value) => { res.writeHead(status, { "Content-Type
 function parseJSON(value) {
   try { return JSON.parse(value); } catch { throw problem("Проверьте данные формы."); }
 }
-async function readForm(req, limit) {
-  const bytes = await body(req, limit);
+async function readForm(req) {
+  const bytes = await body(req, Number.MAX_SAFE_INTEGER);
   try { return await new Response(bytes, { headers: { "Content-Type": req.headers["content-type"] || "" } }).formData(); }
   catch { throw problem("Не удалось прочитать форму заказа."); }
+}
+async function readInput(form, name, file) {
+  const original = Buffer.from(await file.arrayBuffer());
+  const preview = form.get("preview:" + name);
+  if (!preview || typeof preview === "string") return original;
+  return { original, preview: Buffer.from(await preview.arrayBuffer()) };
 }
 const publicOrder = order => {
   const copy = { ...order };
@@ -55,7 +62,7 @@ export function greetingRequestHandler(store, servePage, notifyPendingOrders) {
       if (req.method === "GET" && action === "ping") return sendJson(res, 200, { service: "mishanya-ded-moroz" });
       if (action !== "orders") throw problem("Маршрут не найден.", 404);
       if (!id && req.method === "POST") {
-        const form = await readForm(req, maxPhotos * preparedPhotoLimit + 256 * 1024);
+        const form = await readForm(req);
         const draft = parseJSON(form.get("draft"));
         const token = form.get("key");
         if (typeof token !== "string" || !/^[a-f\d-]{36}$/i.test(token)) throw problem("Обновите страницу и повторите отправку.");
@@ -70,7 +77,7 @@ export function greetingRequestHandler(store, servePage, notifyPendingOrders) {
         for (const slot of photoSlots(draft.children)) {
           const file = form.get(slot.file);
           if (!file || typeof file === "string" || !file.size) throw problem("Загрузите фото «" + slot.label + "».");
-          photos.push(Buffer.from(await file.arrayBuffer()));
+          photos.push(await readInput(form, slot.file, file));
         }
         const attribution = staff ? undefined : readOrderAttribution(field => form.get(field));
         const order = await store.create(draft, token, photos, { staff, repeatKey, attribution });
@@ -81,15 +88,18 @@ export function greetingRequestHandler(store, servePage, notifyPendingOrders) {
       if (!id && req.method === "GET") return sendJson(res, 200, (await store.list()).map(publicOrder));
       if (!id || !orderPattern.test(id)) throw problem("Заказ не найден.", 404);
       if (req.method === "GET" && orderPhotoPattern.test(sub || "")) {
+        if (url.searchParams.get("original") === "1") {
+          const [name, bytes] = await store.original(id, sub);
+          res.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Disposition": 'attachment; filename="' + name + '"' });
+          return res.end(bytes);
+        }
         const photo = await store.photo(id, sub); res.writeHead(200, { "Content-Type": "image/jpeg" }); return res.end(photo);
       }
       if (req.method === "GET" && sub === "zip") {
         const { order, files } = await store.archive(id);
-        const details = publicOrder(order);
-        delete details.attribution;
-        const metadata = Buffer.from(JSON.stringify(details, null, 2));
+        const metadata = Buffer.from(JSON.stringify(archiveMetadata(publicOrder(order)), null, 2));
         res.writeHead(200, { "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="${id}.zip"` });
-        return res.end(zipFiles([["order.json", metadata], ...files]));
+        return res.end(await zipFiles([["order.json", metadata], ...files]));
       }
       if (url.pathname === orderStaffPath + "/" + id + "/edit") {
         if (req.method === "GET") {
@@ -97,7 +107,7 @@ export function greetingRequestHandler(store, servePage, notifyPendingOrders) {
           return sendJson(res, 200, { order: publicOrder(order), revision: order.edit_revision ?? "initial" });
         }
         if (req.method === "PATCH") {
-          const form = await readForm(req, (maxPhotos + 1) * preparedPhotoLimit + 256 * 1024);
+          const form = await readForm(req);
           const raw = form.get("draft");
           const draft = typeof raw === "string" && raw.length <= 32_768 && readOrderEditDraft(parseJSON(raw));
           if (!draft) throw problem("Проверьте поля анкеты.");
@@ -105,7 +115,7 @@ export function greetingRequestHandler(store, servePage, notifyPendingOrders) {
           for (const [name, file] of form) {
             if (!orderPhotoPattern.test(name)) continue;
             if (typeof file === "string" || !file.size) throw problem("Выберите фотографию.");
-            photos.set(name, Buffer.from(await file.arrayBuffer()));
+            photos.set(name, await readInput(form, name, file));
           }
           const order = await store.edit(id, form.get("revision"), draft, photos);
           return sendJson(res, 200, publicOrder(order));

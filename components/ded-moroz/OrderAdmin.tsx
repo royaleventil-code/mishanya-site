@@ -223,7 +223,11 @@ function Editor({ target, item, photoVersion, onSaved }: {
           {/* Authenticated order files must load directly from the staff API. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={target + "/" + slot.file + "?v=" + photoVersion} alt={slot.label} loading="lazy" />
-          <figcaption>{slot.label}</figcaption>
+          <figcaption>{slot.label}
+            {item.originals?.[slot.file] && <><br /><a href={target + "/" + slot.file + "?original=1&v=" + photoVersion} download>
+              Скачать оригинал
+            </a></>}
+          </figcaption>
         </figure>)}</div>
         <button className={s.secondary} type="button" disabled={downloading} onClick={download}>
           <Download size={17} aria-hidden />{downloading ? "Готовим архив…" : "Скачать папку заказа (.zip)"}

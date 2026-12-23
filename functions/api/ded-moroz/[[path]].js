@@ -8,8 +8,10 @@ import {
   orderRequestKeyPattern, orderWithEdits, photoSlots, preparedPhotoLimit, readOrderEditDraft,
   readOrderPatch, readSecondVideoReference, secondVideoUnavailable,
 } from "../../../shared/ded-moroz.ts";
-import { orderZip } from "../../../shared/ded-moroz-zip.js";
+import { byteStream, orderZip } from "../../../shared/ded-moroz-zip.js";
+import { originalPartBytes } from "../../../shared/ded-moroz-originals.js";
 import {
+  beginOriginals, finishOriginals, getOrderOriginal, uploadOriginalPart,
   checkOrderLimit, deleteOrder, findOrderByRequest, getOrder, getOrderPhoto, listOrders, orderArchiveEntries,
   orderEditSnapshot, orderError, orderReceipt, saveOrder, saveOrderDetails, updateOrder,
 } from "../../../shared/ded-moroz-cloud.js";
@@ -73,7 +75,7 @@ async function verifyOrderToken(request, secret, token) {
     value.hostname === new URL(request.url).hostname;
 }
 
-// The form converts the selected image to a JPEG before sending the order.
+// Only the separate preview (or an older client's JPEG) is decoded here.
 async function readPhoto(form, slot) {
   const file = form.get(slot.file);
   if (!file || typeof file === "string" || file.type !== "image/jpeg" ||
@@ -102,7 +104,7 @@ async function readOrderPhotos(form, draft) {
   return files;
 }
 
-async function patchOrderDetails(env, request, row) {
+async function patchOrderDetails(env, request, row, begin = false) {
   const form = await orderForm(request, orderLimit + preparedPhotoLimit);
   const raw = form.get("draft");
   let draft;
@@ -114,13 +116,21 @@ async function patchOrderDetails(env, request, row) {
   if (form.get("revision") !== revision) throw orderError(orderEditConflict, 409);
   const [issue] = Object.values(orderEditIssues(order, draft));
   if (issue) throw orderError(issue);
+  const slots = orderEditSlots(order, draft);
+  const scope = "edit:" + row.id + ":" + revision;
+  if (begin) {
+    const ticket = await beginOriginals(env, form.get("originals"), slots.map(slot => slot.file), scope, row.photo_prefix);
+    return json({ ticket }, 202);
+  }
   const replacements = new Map();
-  for (const slot of orderEditSlots(order, draft)) {
+  for (const slot of slots) {
     if (form.has(slot.file)) replacements.set(slot.file, await readPhoto(form, slot));
   }
   const { kept, missing } = orderEditPhotos(order, draft, new Set(replacements.keys()));
   if (missing.length) throw orderError("Загрузите фотографию «" + missing[0].label + "».");
-  return json(await saveOrderDetails(env, row, orderWithEdits(order, draft, kept), replacements));
+  const pending = form.has("originals") || form.has("ticket")
+    ? await finishOriginals(env, form.get("ticket"), [...replacements.keys()], scope) : undefined;
+  return json(await saveOrderDetails(env, row, orderWithEdits(order, draft, kept), replacements, pending));
 }
 
 async function postOrder(env, request, staff = false) {
@@ -138,7 +148,9 @@ async function postOrder(env, request, staff = false) {
     throw orderError(secondVideoUnavailable, 409);
   }
   const draft = readDraft(form.get("draft"));
-  if (!staff) {
+  const begin = new URL(request.url).searchParams.get("upload") === "begin";
+  const staged = form.has("originals") || form.has("ticket");
+  if (!staff && (begin || !staged)) {
     if (!await verifyOrderToken(request, env.TURNSTILE_SECRET_KEY, form.get("turnstileToken")).catch(() => false)) {
       throw orderError("Пройдите проверку формы и отправьте заказ снова.");
     }
@@ -146,8 +158,15 @@ async function postOrder(env, request, staff = false) {
       throw orderError("Слишком много заявок с этого подключения. Попробуйте позже.", 429);
     }
   }
+  const names = photoSlots(draft.children).map(slot => slot.file);
+  const scope = "create:" + key + ":" + (repeatKey ?? "");
+  if (begin) {
+    const ticket = await beginOriginals(env, form.get("originals"), names, scope);
+    return json({ ticket }, 202);
+  }
+  const pending = staged ? await finishOriginals(env, form.get("ticket"), names, scope) : undefined;
   const attribution = staff ? undefined : readOrderAttribution(field => form.get(field));
-  const order = await saveOrder(env, draft, key, await readOrderPhotos(form, draft), undefined, repeatKey, attribution);
+  const order = await saveOrder(env, draft, key, await readOrderPhotos(form, draft), undefined, repeatKey, attribution, pending);
   return json(orderReceipt(order), 201);
 }
 
@@ -184,6 +203,9 @@ async function staffAction(env, request, id, resource, role) {
     return json(await updateOrder(env, await getOrder(env, id), patch));
   }
   if (role === "service") throw orderError("Эта операция недоступна скрипту.", 403);
+  if (id && resource === "upload" && request.method === "PATCH") {
+    return patchOrderDetails(env, request, await getOrder(env, id), true);
+  }
   if (id && resource === "edit") {
     if (request.method === "GET") return json(await orderEditSnapshot(env, await getOrder(env, id)));
     if (request.method === "PATCH") return patchOrderDetails(env, request, await getOrder(env, id));
@@ -194,7 +216,14 @@ async function staffAction(env, request, id, resource, role) {
   }
   if (!id && !resource && request.method === "POST") return postOrder(env, request, true);
   if (id && request.method === "GET" && orderPhotoPattern.test(resource)) {
-    const photo = await getOrderPhoto(env, await getOrder(env, id), resource);
+    const row = await getOrder(env, id);
+    if (new URL(request.url).searchParams.get("original") === "1") {
+      const [name, source] = await getOrderOriginal(env, row, resource);
+      return new Response(source instanceof Uint8Array ? source : byteStream(source), { headers: {
+        ...headers, "Content-Type": "application/octet-stream", "Content-Disposition": 'attachment; filename="' + name + '"',
+      } });
+    }
+    const photo = await getOrderPhoto(env, row, resource);
     return new Response(photo, { headers: { ...headers, "Content-Type": "image/jpeg" } });
   }
   throw orderError("Маршрут не найден.", 404);
@@ -246,6 +275,13 @@ export async function onRequest({ request, env }) {
     if (extra.length) throw orderError("Маршрут не найден.", 404);
     if (!env.GIFT_DB || !env.GIFT_DATA_SECRET) {
       throw orderError("Сервис заказов временно недоступен.", 503);
+    }
+    if (section === "photos" && !action && request.method === "POST") {
+      const part = url.searchParams.get("part");
+      if (!part || !/^\d+$/.test(part)) throw orderError("Проверьте загрузку фотографии.");
+      await uploadOriginalPart(env, request.headers.get("X-Photo-Upload"), url.searchParams.get("file"),
+        Number(part), await limitedBody(request, originalPartBytes).arrayBuffer());
+      return new Response(null, { status: 204, headers });
     }
     if (section === "orders" && !action) {
       if (!env.TURNSTILE_SECRET_KEY || !accessIssuer(env) || !env.DM_ACCESS_AUD) {

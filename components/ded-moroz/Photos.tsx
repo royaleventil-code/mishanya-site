@@ -22,7 +22,7 @@ export function PhotoSlot({ slot, value, existingUrl, error, onChange, onBusy }:
   const hasPhoto = !!(value || existingUrl);
   useEffect(() => {
     if (!value) return;
-    const image = URL.createObjectURL(value.blob);
+    const image = URL.createObjectURL(value.preview);
     if (preview.current) preview.current.src = image;
     return () => URL.revokeObjectURL(image);
   }, [value]);

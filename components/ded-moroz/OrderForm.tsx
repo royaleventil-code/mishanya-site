@@ -12,6 +12,7 @@ import { draftKey, loadText, persistPhoto, storedPhotos, type Photo, type Photos
 import { newOrderKey } from "./orderKey";
 import { apiIssue, isLocalPreview, PhotoSlot } from "./Photos";
 import { checkPreparedPhoto } from "./preparePhoto";
+import { submitPhotos } from "./uploadPhotos";
 import { ChildrenFields, FamilyFields, TextField } from "./QuizFields";
 import s from "./quiz.module.css";
 
@@ -165,8 +166,8 @@ export function OrderForm({ staff }: FormProps) {
       if (!isStaff) appendGreetingAttribution(body);
       if (repeatKey) body.set("repeatKey", repeatKey);
       if (needsVerification) body.set("turnstileToken", token);
-      for (const slot of slots) body.set(slot.file, photos[slot.file].blob, slot.file);
-      const res = await fetch(staff?.endpoint ?? "/api/ded-moroz/orders", { method: "POST", body });
+      const res = await submitPhotos(staff?.endpoint ?? "/api/ded-moroz/orders", "POST", body,
+        photos, slots.map(slot => slot.file), isLocalPreview());
       if (!res.ok) {
         if (res.status === 409 && repeatKey) setRepeatUnavailable(true);
         throw new Error(await apiIssue(res));

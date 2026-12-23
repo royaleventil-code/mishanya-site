@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { orderZip } from "../shared/ded-moroz-zip.js";
+import { originalFilename, photoExtension } from "../shared/ded-moroz-originals.js";
 import sharp from "sharp";
 import { hasBlankPhotoEdge, incompletePhotoMessage, unreadablePhotoMessage } from "../shared/ded-moroz-photo.ts";
 import {
@@ -58,6 +59,17 @@ async function photoForSlot(input, slot) {
   return jpeg;
 }
 
+const previewFile = (order, file) => order.originals?.[file] ? "preview-" + file : file;
+
+async function storePhoto(dir, order, slot, input) {
+  const bytes = input.original ?? input;
+  if (!bytes.length) throw problem(unreadablePhotoMessage);
+  const preview = await photoForSlot(input.preview ?? bytes, slot);
+  order.originals[slot.file] = { ext: photoExtension(bytes), size: bytes.length };
+  await writeFile(path.join(dir, originalFilename(order, slot.file)), bytes);
+  await writeFile(path.join(dir, previewFile(order, slot.file)), preview);
+}
+
 export function orderStore(root, { telegramNotifications = false } = {}) {
   const orders = path.resolve(root, "orders");
   const stateDir = path.join(root, "order-state");
@@ -108,8 +120,8 @@ export function orderStore(root, { telegramNotifications = false } = {}) {
     try {
       const slots = photoSlots(draft.children);
       if (photos.length !== slots.length) throw problem("Проверьте комплект фотографий.");
-      for (const [i, slot] of slots.entries()) await writeFile(path.join(stage, slot.file), await photoForSlot(photos[i], slot));
-      const order = { ...orderFromDraft(draft, id, now, first?.order_id), ...(attribution ? { attribution } : {}) };
+      const order = { ...orderFromDraft(draft, id, now, first?.order_id), originals: {}, ...(attribution ? { attribution } : {}) };
+      for (const [i, slot] of slots.entries()) await storePhoto(stage, order, slot, photos[i]);
       const state = { request_id: requestId };
       if (telegramNotifications) state.telegram_notification = { attempts: 0, nextAttemptAt: now.getTime() };
       await writeFile(path.join(stage, "order.json"), JSON.stringify(order, null, 2));
@@ -163,13 +175,20 @@ export function orderStore(root, { telegramNotifications = false } = {}) {
 
     const currentDir = photoDir(id, order.photo_revision);
     const stagedDir = photoDir(id, next.edit_revision);
+    next.originals = {};
     await mkdir(stagedDir);
     try {
       for (const slot of slots) {
         if (!kept.has(slot.file)) continue;
-        const target = path.join(stagedDir, slot.file);
-        if (replacements.has(slot.file)) await writeFile(target, await photoForSlot(replacements.get(slot.file), slot));
-        else await copyFile(path.join(currentDir, slot.file), target);
+        if (replacements.has(slot.file)) await storePhoto(stagedDir, next, slot, replacements.get(slot.file));
+        else {
+          const copy = name => copyFile(path.join(currentDir, name), path.join(stagedDir, name));
+          await copy(previewFile(order, slot.file));
+          if (order.originals?.[slot.file]) {
+            next.originals[slot.file] = order.originals[slot.file];
+            await copy(originalFilename(order, slot.file));
+          }
+        }
       }
       // A single metadata rename publishes the whole set of photographs.
       next.photo_revision = next.edit_revision;
@@ -182,7 +201,10 @@ export function orderStore(root, { telegramNotifications = false } = {}) {
       await rm(currentDir, { recursive: true, force: true }).catch(() => {});
     } else {
       for (const { file } of orderPhotos(order)) {
-        if (orderPhotoPattern.test(file)) await rm(path.join(currentDir, file), { force: true }).catch(() => {});
+        if (!orderPhotoPattern.test(file)) continue;
+        for (const name of new Set([previewFile(order, file), originalFilename(order, file)])) {
+          await rm(path.join(currentDir, name), { force: true }).catch(() => {});
+        }
       }
     }
     return next;
@@ -202,19 +224,24 @@ export function orderStore(root, { telegramNotifications = false } = {}) {
       }
     }
   });
-  async function readPhoto(order, file) {
+  async function readPhoto(order, file, original = false) {
     if (!orderPhotoPattern.test(file)) throw problem("Фото не найдено.", 404);
-    try { return await readFile(path.join(photoDir(order.order_id, order.photo_revision), file)); }
+    const name = original ? originalFilename(order, file) : previewFile(order, file);
+    try { return await readFile(path.join(photoDir(order.order_id, order.photo_revision), name)); }
     catch (error) { if (error.code === "ENOENT") throw problem("Фото не найдено.", 404); throw error; }
   }
   const photo = (id, file) => exclusive(async () => readPhoto(await read(id), file));
+  const original = (id, file) => exclusive(async () => {
+    const order = await read(id);
+    return [originalFilename(order, file), await readPhoto(order, file, true)];
+  });
   const archive = id => exclusive(async () => {
     const order = await read(id);
     const files = [];
-    for (const slot of orderPhotos(order)) files.push([slot.file, await readPhoto(order, slot.file)]);
+    for (const { file } of orderPhotos(order)) files.push([originalFilename(order, file), await readPhoto(order, file, true)]);
     return { order, files };
   });
-  return { list: () => exclusive(list), create, update, edit, remove, clean, read, photo, archive };
+  return { list: () => exclusive(list), create, update, edit, remove, clean, read, photo, original, archive };
 }
 
-export function zipFiles(entries) { return Buffer.from(orderZip(entries)); }
+export async function zipFiles(entries) { return Buffer.from(await new Response(orderZip(entries)).arrayBuffer()); }
