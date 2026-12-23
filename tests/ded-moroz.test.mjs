@@ -32,7 +32,7 @@ test("the quiz uses the selected template for every family size", () => {
     const order = orderFromDraft(d, "DM-2026-0001", new Date());
     assert.equal(order.children_count, count);
     assert.equal(order.children[0].name_stress, "СОня");
-    assert.equal(order.shared_fact, count === 3 ? d.shared_fact : "");
+    assert.equal(order.shared_fact, d.shared_fact);
     assert.deepEqual(order.children.map(c => c.facts.length), Array(count).fill(count <= 2 ? 1 : 0));
     const files = orderPhotos(order).map(slot => slot.file);
     assert.equal(files.length, photoCounts[count - 1]);
@@ -77,13 +77,31 @@ test("individual book entries accept up to 55 characters including spaces for ea
   assert.deepEqual(allDraftIssues(two), {});
   for (const child of two.children) child.fact_learned += " ";
   assert.deepEqual(Object.keys(allDraftIssues(two)), ["child-0-fact_learned", "child-1-fact_learned"]);
-
-  const family = draft(3);
-  family.shared_fact = "а".repeat(40);
-  assert.deepEqual(allDraftIssues(family), {});
-  assert.equal(orderFromDraft(family, "DM-2026-0002", new Date()).shared_fact, family.shared_fact);
-  for (const shared_fact of ["", "Любим вас!\nМама и папа", "а".repeat(41)]) {
-    assert.ok(validateDraft({ ...family, shared_fact }, 2).shared_fact);
+});
+test("one spoken wish per family allows 55 characters including spaces on creation and edit", () => {
+  const full = "а".repeat(53) + " я";
+  for (const count of [1, 2, 3, 4]) {
+    const family = { ...draft(count), shared_fact: full };
+    for (const age of ["1", "2", "3"]) {
+      family.children[0].age = age;
+      assert.deepEqual(allDraftIssues(family), {});
+    }
+    const order = orderFromDraft(family, "DM-2026-0002", new Date());
+    assert.equal(order.shared_fact, full);
+    const edits = orderEditDraft(order);
+    assert.equal(edits.shared_fact, full);
+    for (const shared_fact of [full + " ", "Любим вас!\nМама и папа", 55]) {
+      assert.ok(allDraftIssues({ ...family, shared_fact }).shared_fact);
+      assert.ok(orderEditIssues(order, { ...edits, shared_fact }).shared_fact);
+    }
+    assert.equal(!!validateDraft({ ...family, shared_fact: "  " }, 2).shared_fact, count === 3);
+    edits.shared_fact = count === 1 ? "Мы тобой очень гордимся и любим тебя!" : "Мы вами очень гордимся и любим вас!";
+    assert.deepEqual(orderEditIssues(order, edits), {});
+    const { kept } = orderEditPhotos(order, edits, new Set());
+    const saved = orderWithEdits(order, edits, kept);
+    assert.equal(saved.shared_fact, edits.shared_fact);
+    assert.deepEqual(saved.children, order.children);
+    assert.equal(orderWithEdits(saved, { ...edits, shared_fact: "" }, kept).shared_fact, "");
   }
 });
 test("the city list uses the current name and older drafts still submit", () => {
@@ -123,6 +141,7 @@ test("orders for one to four children reach matching folders and survive a retry
     const data = JSON.parse(await readFile(path.join(folder,"order.json"),"utf8"));
     const files = data.children.flatMap(c => c.photos).concat(data.family_photo);
     assert.equal(data.children_count,count);
+    assert.equal(data.shared_fact, d.shared_fact);
     assert.equal("request_id" in data,false);
     assert.deepEqual((await readdir(folder)).sort(), ["order.json",...files].sort());
     assert.equal(data.children[0].facts.length, count <= 2 ? 1 : 0);
@@ -138,9 +157,10 @@ test("editing legacy orders retains their pronunciation, good deeds and saved ph
   const order = orderFromDraft(draft(1), "DM-2026-0001", new Date());
   const legacy = {
     ...order, children: [{ name: "Инна", name_pronounce: "Инна", age: 5, gender: "girl", fact_learned: "а".repeat(70), fact_kind: "Помогла дедушке" }],
-    parents_words: "Мы тобой гордимся", photos: { portrait: "photo1.jpg", activity: "photo2.jpg", drawing: "photo3.jpg", family: "photo4.jpg" },
+    parents_words: "Мы тобой гордимся! ".repeat(3), photos: { portrait: "photo1.jpg", activity: "photo2.jpg", drawing: "photo3.jpg", family: "photo4.jpg" },
   };
   delete legacy.family_photo;
+  delete legacy.shared_fact;
   const edits = orderEditDraft(legacy);
   edits.amount = "210";
   assert.equal(edits.children[0].stress, 0);
@@ -150,6 +170,10 @@ test("editing legacy orders retains their pronunciation, good deeds and saved ph
   assert.equal(edited.amount_ils, 210);
   assert.deepEqual(edited.children, legacy.children);
   assert.deepEqual(edited.photos, legacy.photos);
+  assert.equal(edited.parents_words, legacy.parents_words);
+  assert.ok(orderEditIssues(legacy, { ...edits, parents_words: "я".repeat(56) }).parents_words);
+  edits.parents_words = "Мы тебя любим!";
+  assert.equal(orderWithEdits(legacy, edits, kept).parents_words, edits.parents_words);
   edits.children[0].fact_learned = "б".repeat(56);
   assert.ok(orderEditIssues(legacy, edits)["child-0-fact_learned"]);
   edits.children[0].fact_learned = "б".repeat(55);

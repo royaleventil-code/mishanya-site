@@ -261,7 +261,11 @@ test("the Pages API saves a single complete order, protects access and preserves
   assert.equal(invalid.status, 400);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM dm_order_photo_parts").get().n, 0);
   const attribution = { utm_source: "facebook", utm_campaign: "Новый год 2027", utm_content: "Объявление 04", fbclid: "test-click" };
-  const submitTagged = () => submit(env, key, jpeg, "pass", undefined, draft, {
+  const wish = "Мы вами очень гордимся и любим вас!";
+  const tooLong = await submit(env, key, jpeg, "pass", undefined, { ...draft, shared_fact: "я".repeat(55) + " " });
+  assert.equal(tooLong.status, 400);
+  assert.match((await tooLong.json()).error, /55 символов с пробелами/);
+  const submitTagged = () => submit(env, key, jpeg, "pass", undefined, { ...draft, shared_fact: wish }, {
     ...attribution, utm_source: " facebook ", utm_medium: "ignore",
   });
   const [first, retry] = await Promise.all([submitTagged(), submitTagged()]);
@@ -295,6 +299,7 @@ test("the Pages API saves a single complete order, protects access and preserves
   keysResponse = Response.json({ keys: [jwk] });
   const [item] = await (await call(staff)).json();
   assert.equal(item.parent.whatsapp, draft.whatsapp);
+  assert.equal(item.shared_fact, wish);
   assert.deepEqual(item.attribution, attribution);
   assert.equal(item.payment_status, "unpaid");
   assert.equal(Object.hasOwn(item, "ready_by"), false);
@@ -341,6 +346,7 @@ test("the Pages API saves a single complete order, protects access and preserves
   assert.equal(archive.status, 200);
   const zipBytes = Buffer.from(await archive.arrayBuffer());
   assert.equal(zipBytes.readUInt32LE(), 0x04034b50);
+  assert.ok(zipBytes.includes(Buffer.from(wish)));
   assert.equal(zipBytes.includes(Buffer.from(attribution.fbclid)), false);
 
   await t.test("the video assembly service can list, download and update orders", async () => {
@@ -554,6 +560,11 @@ test("the Pages API saves a single complete order, protects access and preserves
       return call(target + "/edit", { method: "PATCH", body: form });
     };
 
+    edits.shared_fact = "я".repeat(55) + " ";
+    const tooLong = await edit();
+    assert.equal(tooLong.status, 400);
+    assert.match((await tooLong.json()).error, /55 символов с пробелами/);
+    edits.shared_fact = "Мы гордимся вами!";
     const progress = { status: "done", payment_status: "paid", video_url: "https://example.test/ready-video" };
     assert.equal((await call(target, { method: "PATCH", body: JSON.stringify(progress) })).status, 200);
     const requests = await Promise.all([edit(), edit()]);
@@ -566,6 +577,7 @@ test("the Pages API saves a single complete order, protects access and preserves
     assert.equal(saved.video_url, progress.video_url);
     assert.equal(saved.consent, snapshot.order.consent);
     assert.equal(saved.city, "Акко");
+    assert.equal(saved.shared_fact, edits.shared_fact);
     assert.deepEqual(saved.parent, { name: "Демо", whatsapp: "+972505550101", email: "parent@example.test" });
     assert.deepEqual(saved.children[0], {
       name: "Милана", name_stress: "МилАна", gender: "girl", age: 16, photos: ["child1_1.jpg"],
@@ -582,6 +594,7 @@ test("the Pages API saves a single complete order, protects access and preserves
     assert.ok(archive.includes(Buffer.from(await portrait.arrayBuffer())));
     assert.ok(archive.includes(Buffer.from('"amount_ils": 180.5')));
     assert.ok(archive.includes(Buffer.from("Помогла соседке")));
+    assert.ok(archive.includes(Buffer.from(edits.shared_fact)));
     assert.equal((await call(target, { method: "DELETE" })).status, 204);
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM dm_photo_uploads WHERE upload_id LIKE ?")
       .get(oldRow.photo_prefix + ":%").n, 0);

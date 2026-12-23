@@ -7,7 +7,7 @@ import {
   type Child, type Order, type OrderEditDraft,
 } from "@/shared/ded-moroz";
 import { apiIssue, PhotoSlot } from "./Photos";
-import { ChildrenFields, FamilyFields, TextField } from "./QuizFields";
+import { ChildrenFields, FamilyFields, ParentWishField, TextField } from "./QuizFields";
 import type { Photos } from "./draft";
 import s from "./order-admin.module.css";
 
@@ -51,6 +51,7 @@ export function OrderDetailsEditor({ target, onSaved, onCancel }: {
   </section>;
 
   const original = orderEditDraft(snapshot.order);
+  const legacyWish = "photos" in snapshot.order || !!original.parents_words;
   const sizes = counts.includes(original.children_count) ? counts : [...counts, original.children_count];
   const slots = orderEditSlots(snapshot.order, draft);
   const existing = new Set(orderPhotos(snapshot.order).map(slot => slot.file));
@@ -129,10 +130,10 @@ export function OrderDetailsEditor({ target, onSaved, onCancel }: {
             error={errors.whatsapp} onChange={whatsapp => change({ whatsapp })} />
           <TextField id="email" label="Email" type="email" value={draft.email}
             error={errors.email} onChange={email => change({ email })} />
-          <FamilyFields draft={draft} errors={errors} change={change} />
+          <FamilyFields draft={draft} errors={errors} change={change} editing showWish={!legacyWish || !!original.shared_fact} />
         </div>
-        {("photos" in snapshot.order || snapshot.order.parents_words) && <TextField id="parents_words" label="Слова родителей"
-          multiline value={draft.parents_words} onChange={parents_words => change({ parents_words })} />}
+        {legacyWish && <ParentWishField id="parents_words" count={draft.children_count} value={draft.parents_words}
+          error={errors.parents_words} onChange={parents_words => change({ parents_words })} />}
         <ChildrenFields childrenData={draft.children} errors={errors} edit={editChild} editing />
       </section>
       <section className={s.panel}>

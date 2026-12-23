@@ -63,13 +63,25 @@ export function ChildrenFields({ childrenData, errors, edit, editing = false }: 
     </fieldset>;
   })}</div>;
 }
-export function FamilyFields({ draft, errors, change }: {draft: Draft; errors: Issues; change: (patch: Partial<Draft>) => void}) {
+export function ParentWishField({ id, count, value, error, onChange, required = false }: {
+  id: "shared_fact" | "parents_words"; count: number; value: string; error?: string; onChange: Change; required?: boolean;
+}) {
+  const single = count === 1;
+  const label = id === "parents_words" ? "Слова родителей" : single ? "Пожелание от родителей для ребёнка" : "Пожелание от родителей для детей";
+  return <TextField id={id} label={required ? label : label + " (необязательно)"}
+    multiline max={sharedBookEntryMaxLength} value={value} error={error} onChange={onChange}
+    placeholder={single ? "Мы тобой очень гордимся и любим тебя!" : "Мы вами очень гордимся и любим вас!"}
+    hint={`Запишем эту фразу в волшебную книгу и озвучим в ролике. ${bookEntryHint(sharedBookEntryMaxLength)}`} />;
+}
+
+export function FamilyFields({ draft, errors, change, editing = false, showWish = true }: {
+  draft: Draft; errors: Issues; change: (patch: Partial<Draft>) => void; editing?: boolean; showWish?: boolean;
+}) {
   return <>
     <SelectField id="city" label="В каком городе живёт семья?" value={draft.city} error={errors.city} onChange={city => change({ city })}><option value="">Выберите город</option>{cities.map(city => <option key={city}>{city}</option>)}</SelectField>
     {draft.city === "Другой" && <TextField id="otherCity" label="Название города" value={draft.otherCity} max={40} error={errors.city} onChange={otherCity => change({ otherCity })} />}
-    {draft.children_count === 3 && <TextField id="shared_fact" label="Одна запись в книгу для всех троих"
-      hint={`${bookEntryHint(sharedBookEntryMaxLength)} Напишите строку о детях вместе или короткое послание от родителей.`} max={sharedBookEntryMaxLength}
-      value={draft.shared_fact} placeholder="Например, мы очень вами гордимся!"
+    {showWish && <ParentWishField id="shared_fact" count={draft.children_count} value={draft.shared_fact}
+      required={!editing && draft.children_count === 3}
       error={errors.shared_fact} onChange={shared_fact => change({ shared_fact })} />}
   </>;
 }

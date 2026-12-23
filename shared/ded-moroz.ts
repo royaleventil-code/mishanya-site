@@ -18,7 +18,7 @@ export const newDraft = (): Draft => ({
 });
 export const counts = [1, 2, 3, 4];
 export const childBookEntryMaxLength = 55;
-export const sharedBookEntryMaxLength = 40;
+export const sharedBookEntryMaxLength = 55;
 export const orderRequestKeyPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export const orderCodePattern = /^DM-(\d{4})-(\d{4,12})$/;
 export const secondVideoUnavailable = "Скидка на второй ролик по этому заказу уже использована или недоступна.";
@@ -125,6 +125,12 @@ export function photoIssue(width: number, height: number, kind: PhotoSlotInfo["k
 }
 
 type Issues = Record<string, string>;
+function wishIssue(value: string) {
+  if (typeof value !== "string" || value.length > sharedBookEntryMaxLength)
+    return `Сократите пожелание до ${sharedBookEntryMaxLength} символов с пробелами.`;
+  if (/[\r\n]/.test(value)) return "Напишите пожелание одной строкой.";
+}
+
 export function validateDraft(draft: Draft, step: number, storedCount?: number): Issues {
   const errors: Issues = {};
   const editing = storedCount !== undefined;
@@ -155,11 +161,10 @@ export function validateDraft(draft: Draft, step: number, storedCount?: number):
   if (step === 2) {
     const city = cities.includes(normalizeSelectedCity(draft.city)) ? familyCity(draft) : "";
     if (!city || city.length > 40) errors.city = "Укажите город.";
-    if (draft.children_count === 3) {
-      const line = draft.shared_fact.trim();
-      if ((!editing && !line) || draft.shared_fact.length > sharedBookEntryMaxLength || /[\r\n]/.test(line))
-        errors.shared_fact = `Добавьте одну строку до ${sharedBookEntryMaxLength} символов с пробелами.`;
-    }
+    const issue = wishIssue(draft.shared_fact);
+    if (issue) errors.shared_fact = issue;
+    else if (!editing && draft.children_count === 3 && !draft.shared_fact.trim())
+      errors.shared_fact = "Напишите пожелание для детей.";
   }
   if (step === 4) {
     if (!draft.parentName.trim() || draft.parentName.length > 30) errors.parentName = "Введите имя родителя, до 30 знаков.";
@@ -189,7 +194,7 @@ export function orderFromDraft(draft: Draft, id: string, now: Date, repeatOf?: s
     order_id: id, created_at: now.toISOString(), status: "new" as OrderStatus, payment_status: "unpaid" as PaymentStatus,
     amount_ils: repeatOf ? secondVideoPrice : videoGreetingPrice, ...(repeatOf ? { repeat_of: repeatOf } : {}),
     children_count: count, children,
-    shared_fact: count === 3 ? draft.shared_fact.trim() : "", city: familyCity(draft),
+    shared_fact: draft.shared_fact.trim(), city: familyCity(draft),
     family_photo: familyPhoto.file, parent: { name: draft.parentName.trim(), whatsapp: "+" + whatsappContactDigits(draft.whatsapp), email: draft.email.trim() },
     consent: true,
   };
@@ -269,7 +274,7 @@ function editAmount(value: string) {
 function draftFieldValues(draft: OrderEditDraft): Record<string, string> {
   const identities = JSON.stringify(draft.children.map(child => [child.name, child.distinction]));
   const fields: Record<string, string> = {
-    city: JSON.stringify([draft.city, draft.otherCity]), shared_fact: draft.shared_fact,
+    city: JSON.stringify([draft.city, draft.otherCity]), shared_fact: draft.shared_fact, parents_words: draft.parents_words,
     parentName: draft.parentName, whatsapp: draft.whatsapp, email: draft.email,
   };
   draft.children.forEach((child, index) => {
@@ -287,6 +292,8 @@ function draftFieldValues(draft: OrderEditDraft): Record<string, string> {
 export function orderEditIssues(order: Order, draft: OrderEditDraft): Issues {
   const storedCount = order.children.length;
   const issues = Object.assign({}, ...[0, 1, 2, 4].map(step => validateDraft(draft, step, storedCount)));
+  const legacyWishIssue = wishIssue(draft.parents_words);
+  if (legacyWishIssue) issues.parents_words = legacyWishIssue;
   const before = draftFieldValues(orderEditDraft(order));
   const after = draftFieldValues(draft);
   for (const key of Object.keys(issues)) {
@@ -319,7 +326,7 @@ export function orderWithEdits(order: Order, draft: OrderEditDraft, photos: Read
       whatsapp: draft.whatsapp === original.whatsapp ? order.parent.whatsapp : "+" + whatsappContactDigits(draft.whatsapp),
       email: draft.email === original.email ? order.parent.email : draft.email.trim(),
     },
-    ...(draft.parents_words || order.parents_words !== undefined ? { parents_words: draft.parents_words.trim() } : {}),
+    ...(draft.parents_words !== original.parents_words ? { parents_words: draft.parents_words.trim() } : {}),
   };
   const count = draft.children.length;
   const children = draft.children.map((child, index) => {
@@ -344,7 +351,8 @@ export function orderWithEdits(order: Order, draft: OrderEditDraft, photos: Read
   }
   if ("photos" in edited) delete (edited as Partial<LegacyOrder>).photos;
   return {
-    ...edited, children_count: count, family_photo: familyPhoto.file, shared_fact: count === 3 ? draft.shared_fact.trim() : "",
+    ...edited, children_count: count, family_photo: familyPhoto.file,
+    shared_fact: draft.shared_fact === original.shared_fact ? original.shared_fact : draft.shared_fact.trim(),
     children: children.map((child, index) => ({
       name: child.name, name_stress: child.pronunciation ?? child.name, age: child.age, gender: child.gender,
       photos: childPhotoSlots(child, index, count).filter(slot => photos.has(slot.file)).map(slot => slot.file),

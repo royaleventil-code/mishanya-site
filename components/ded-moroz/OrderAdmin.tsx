@@ -189,7 +189,7 @@ function Editor({ target, item, photoVersion, onSaved }: {
           {item.parent.email && <div><dt>Email</dt><dd>{item.parent.email}</dd></div>}
           <div><dt>Согласие</dt><dd>{item.consent ? "Получено" : "—"}</dd></div>
           {item.payment_reported && <div><dt>Отметка клиента</dt><dd>{item.payment_reported} · демо</dd></div>}
-          {item.parents_words && <div className={s.wideFact}><dt>Слова родителей</dt><dd>{item.parents_words}</dd></div>}
+          {item.parents_words && <div className={s.wideFact}><dt>Пожелание от родителей</dt><dd>{item.parents_words}</dd></div>}
         </dl>
       </section>
       {item.attribution && <section className={s.panel}>
@@ -215,7 +215,7 @@ function Editor({ target, item, photoVersion, onSaved }: {
             </>}
           </dl>
         </div>)}
-        {"shared_fact" in item && item.shared_fact && <dl className={s.childFacts}><div><dt>Общая запись в книгу</dt><dd>{item.shared_fact}</dd></div></dl>}
+        {"shared_fact" in item && item.shared_fact && <dl className={s.childFacts}><div><dt>Пожелание от родителей для озвучки</dt><dd>{item.shared_fact}</dd></div></dl>}
       </section>
       <section className={s.panel}>
         <h2>Фотографии</h2>
