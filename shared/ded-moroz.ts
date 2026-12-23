@@ -115,8 +115,10 @@ export function photoSlots(children: { name: string }[]): PhotoSlotInfo[] {
   if (!children.length) return [];
   return [...children.flatMap((child, index) => childPhotoSlots(child, index, children.length)), familyPhoto];
 }
-export function photoIssue(width: number, height: number, kind: PhotoSlotInfo["kind"]) {
-  if (Math.min(width, height) < 800) return "Фото слишком маленькое, выберите другое";
+export function photoIssue(width: number, height: number, kind: PhotoSlotInfo["kind"], replacing = false) {
+  // Staff can replace a damaged portrait with a tall WhatsApp copy at its native size.
+  const minWidth = replacing && kind === "portrait" && height >= 1200 ? 720 : 800;
+  if (width < minWidth || height < 800) return "Фото слишком маленькое, выберите другое";
   if (kind === "family" && width <= height) return "Выберите горизонтальное семейное фото.";
   if ((kind === "portrait" || kind === "activity") && width > height) return "Выберите вертикальное или квадратное фото ребёнка.";
   return "";

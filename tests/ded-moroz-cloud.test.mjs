@@ -185,6 +185,46 @@ async function submit(env, key, jpeg, turnstile = "pass", repeatKey, payload = d
   }) });
 }
 
+async function testPortrait(width, height, visibleRows, offset = 0) {
+  const pixels = Buffer.alloc(width * height * 3, 255);
+  for (let y = offset; y < offset + visibleRows; y++) {
+    pixels.fill(40 + (y % 150), y * width * 3, (y + 1) * width * 3);
+  }
+  const jpg = await sharp(pixels, { raw: { width, height, channels: 3 } }).jpeg({ quality: 90 }).toBuffer();
+  return new Blob([jpg], { type: "image/jpeg" });
+}
+
+test("customer uploads reject partial or truncated JPEGs before writing any order", async t => {
+  const { db, env } = fixture(t);
+  t.mock.method(globalThis, "fetch", async () => Response.json({
+    success: true, hostname: new URL(origin).hostname, action: "ded_moroz_order",
+  }));
+  const key = crypto.randomUUID();
+  const normal = await testPortrait(900, 1300, 760, 240);
+  const raw = new Uint8Array(await normal.arrayBuffer());
+  const truncated = new Blob([raw.subarray(0, Math.floor(raw.length / 2)), raw.slice(-2)], { type: "image/jpeg" });
+  for (const [file, expected] of [
+    [await testPortrait(1182, 2560, 128), /не полностью/],
+    [await testPortrait(1182, 2560, 239), /не полностью/],
+    [await testPortrait(800, 1200, 0), /не полностью/],
+    [truncated, /прочитать/],
+    [await testPortrait(739, 1600, 1600), /маленькое/],
+  ]) {
+    const response = await submit(env, key, file);
+    assert.equal(response.status, 400);
+    assert.match((await response.json()).error, expected);
+  }
+  const partialFamily = await testPortrait(2560, 2068, 111);
+  const rejected = await submit(env, key, normal, "pass", undefined, draft, { "family.jpg": partialFamily });
+  assert.equal(rejected.status, 400);
+  assert.match((await rejected.json()).error, /Семейное фото.*не полностью/);
+  for (const table of ["dm_orders", "dm_photo_uploads", "dm_order_photo_parts"]) {
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM " + table).get().n, 0);
+  }
+  // A portrait with white margins and a centred subject still works on retry.
+  assert.equal((await submit(env, key, normal)).status, 201);
+});
+
 test("the Pages API saves a single complete order, protects access and preserves the customer's phone", async t => {
   const { db, env } = fixture(t);
   const algorithm = { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" };
@@ -462,6 +502,29 @@ test("the Pages API saves a single complete order, protects access and preserves
     const zip = await call(staff + "/" + id + "/zip");
     assert.equal(zip.status, 200);
     assert.ok(Buffer.from(await zip.arrayBuffer()).includes("child1_3.jpg"));
+  });
+
+  await t.test("staff can replace a portrait with a tall 739px copy but cannot save a partial replacement", async () => {
+    const created = await call(staff, { method: "POST", body: orderForm(crypto.randomUUID(), jpeg) });
+    const { order_id: id } = await created.json();
+    const target = staff + "/" + id;
+    const snapshot = await (await call(target + "/edit")).json();
+    const replace = file => {
+      const form = new FormData();
+      form.set("draft", JSON.stringify(orderEditDraft(snapshot.order)));
+      form.set("revision", snapshot.revision);
+      form.set("child1_1.jpg", file, "photo.jpg");
+      return call(target + "/edit", { method: "PATCH", body: form });
+    };
+    const partial = await replace(await testPortrait(739, 1600, 90));
+    assert.equal(partial.status, 400);
+    assert.match((await partial.json()).error, /не полностью/);
+    assert.equal((await replace(await testPortrait(719, 1600, 1600))).status, 400);
+    assert.deepEqual(await (await call(target + "/child1_1.jpg")).arrayBuffer(), await jpeg.arrayBuffer());
+    const good = await testPortrait(739, 1600, 1600);
+    assert.equal((await replace(good)).status, 200);
+    assert.deepEqual(await (await call(target + "/child1_1.jpg")).arrayBuffer(), await good.arrayBuffer());
+    assert.deepEqual(await (await call(target + "/child2_1.jpg")).arrayBuffer(), await jpeg.arrayBuffer());
   });
 
   await t.test("staff can edit a delivered order and replace photos without changing its progress", async () => {

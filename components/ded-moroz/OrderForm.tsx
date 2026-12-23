@@ -11,6 +11,7 @@ import { appendGreetingAttribution } from "./GreetingAttribution";
 import { draftKey, loadText, persistPhoto, storedPhotos, type Photo, type Photos } from "./draft";
 import { newOrderKey } from "./orderKey";
 import { apiIssue, isLocalPreview, PhotoSlot } from "./Photos";
+import { checkPreparedPhoto } from "./preparePhoto";
 import { ChildrenFields, FamilyFields, TextField } from "./QuizFields";
 import s from "./quiz.module.css";
 
@@ -55,7 +56,17 @@ export function OrderForm({ staff }: FormProps) {
       let restored: Photos = {};
       if (saved.legacy) setStorageNote("Сохранили текст вашей анкеты. Выберите число детей, проверьте ударения и добавьте фотографии.");
       else if (saved.data.children.length) {
-        try { restored = await storedPhotos(saved.key); }
+        try {
+          restored = await storedPhotos(saved.key);
+          for (const [file, photo] of Object.entries(restored)) {
+            if (!active) return;
+            try { await checkPreparedPhoto(photo); }
+            catch {
+              delete restored[file];
+              if (active) setStorageNote("Не все фотографии удалось восстановить целиком. Добавьте недостающие снимки ещё раз.");
+            }
+          }
+        }
         catch { if (active) setStorageNote("Фотографии не удалось восстановить. Добавьте их ещё раз."); }
       }
       if (!active) return;

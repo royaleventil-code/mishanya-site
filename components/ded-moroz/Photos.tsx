@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Camera, Check, ImagePlus, Replace } from "lucide-react";
-import { orderCabinetPath, photoIssue, photoLimit, preparedPhotoLimit, type PhotoSlotInfo } from "@/shared/ded-moroz";
+import { orderCabinetPath, type PhotoSlotInfo } from "@/shared/ded-moroz";
+import { preparePhoto } from "./preparePhoto";
 import type { Photo } from "./draft";
 
 export async function apiIssue(response: Response) {
@@ -12,40 +13,6 @@ export async function apiIssue(response: Response) {
 }
 export function isLocalPreview() {
   return ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
-}
-async function preparePhoto(file: File, slot: PhotoSlotInfo): Promise<Photo> {
-  if (!file.size || file.size > photoLimit) throw new Error("Выберите фото размером до 15 МБ.");
-  let url = URL.createObjectURL(file);
-  const image = new Image();
-  try {
-    image.src = url;
-    try { await image.decode(); }
-    catch {
-      if (!isLocalPreview()) throw new Error("Браузер не смог открыть снимок. Выберите JPG или PNG.");
-      const res = await fetch("/api/ded-moroz/decode", { method: "POST", body: file });
-      if (!res.ok) throw new Error(await apiIssue(res));
-      URL.revokeObjectURL(url);
-      url = URL.createObjectURL(await res.blob());
-      image.src = url;
-      await image.decode();
-    }
-    const { naturalWidth: w, naturalHeight: h } = image;
-    const issue = photoIssue(w, h, slot.kind);
-    if (issue) throw new Error(issue);
-    const scale = Math.min(1, Math.max(2560 / Math.max(w, h), 800 / Math.min(w, h)));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale);
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Не удалось подготовить фото.");
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-    for (const quality of [0.9, 0.8, 0.67, 0.55]) {
-      const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/jpeg", quality));
-      if (blob && blob.size <= preparedPhotoLimit) return { blob, width: canvas.width, height: canvas.height };
-    }
-    throw new Error("Не удалось подготовить фото. Попробуйте другой снимок.");
-  } finally { URL.revokeObjectURL(url); }
 }
 export function PhotoSlot({ slot, value, existingUrl, error, onChange, onBusy }: {
   slot: PhotoSlotInfo; value?: Photo; existingUrl?: string; error?: string; onChange: (p: Photo) => void; onBusy: (delta: number) => void;
@@ -62,8 +29,11 @@ export function PhotoSlot({ slot, value, existingUrl, error, onChange, onBusy }:
   async function select(file?: File) {
     if (!file) return;
     setBusy(true); onBusy(1); setIssue("");
-    try { onChange(await preparePhoto(file, slot)); }
-    catch (e) { setIssue(e instanceof Error ? e.message : "Не удалось открыть снимок."); }
+    try { onChange(await preparePhoto(file, slot, !!existingUrl, isLocalPreview())); }
+    catch (e) {
+      const reason = e instanceof Error && !(e instanceof DOMException) ? e.message : "Не удалось открыть снимок.";
+      setIssue(reason + (hasPhoto ? " Осталось прежнее фото." : ""));
+    }
     finally { setBusy(false); onBusy(-1); if (input.current) input.current.value = ""; }
   }
   return <div className="dm-photo-slot" data-kind={slot.kind} data-issue={!!(issue || error)}>

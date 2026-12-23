@@ -1,9 +1,11 @@
+import { decodeJpeg } from "@jimp/jpeg-js";
+import { hasBlankPhotoEdge, incompletePhotoMessage, unreadablePhotoMessage } from "../../../shared/ded-moroz-photo.ts";
 import { orderAccessRole, accessIssuer } from "../../../shared/ded-moroz-access.js";
 import { hasStaffSession, revokeStaffSession, staffAccounts, staffCookie, staffLogin } from "../../../shared/ded-moroz-staff.js";
 import { readOrderAttribution } from "../../../shared/ded-moroz-attribution.ts";
 import {
   allDraftIssues, maxPhotos, orderEditConflict, orderEditIssues, orderEditPhotos, orderEditSlots, orderPhotoPattern,
-  orderRequestKeyPattern, orderWithEdits, photoIssue, photoSlots, preparedPhotoLimit, readOrderEditDraft,
+  orderPhotos, orderRequestKeyPattern, orderWithEdits, photoIssue, photoSlots, preparedPhotoLimit, readOrderEditDraft,
   readOrderPatch, readSecondVideoReference, secondVideoUnavailable,
 } from "../../../shared/ded-moroz.ts";
 import { orderZip } from "../../../shared/ded-moroz-zip.js";
@@ -71,32 +73,27 @@ async function verifyOrderToken(request, secret, token) {
     value.hostname === new URL(request.url).hostname;
 }
 
-function jpegDimensions(bytes) {
-  if (bytes[0] !== 255 || bytes[1] !== 216 || bytes.at(-2) !== 255 || bytes.at(-1) !== 217) return null;
-  let at = 2;
-  while (at + 8 < bytes.length && bytes[at] === 255) {
-    while (bytes[at] === 255) at++;
-    const marker = bytes[at++];
-    const size = bytes[at] * 256 + bytes[at + 1];
-    if (size < 2 || at + size > bytes.length || marker === 218) return null;
-    if ([192, 193, 194].includes(marker) && size >= 8) {
-      return { height: bytes[at + 3] * 256 + bytes[at + 4], width: bytes[at + 5] * 256 + bytes[at + 6] };
-    }
-    at += size;
-  }
-  return null;
-}
-
-async function readPhoto(form, slot) {
+async function readPhoto(form, slot, replacing = false) {
   const file = form.get(slot.file);
   if (!file || typeof file === "string" || file.type !== "image/jpeg" ||
     file.size < 8 || file.size > preparedPhotoLimit) {
     throw orderError("Загрузите фотографию «" + slot.label + "».");
   }
-  const size = jpegDimensions(new Uint8Array(await file.arrayBuffer()));
-  if (!size) throw orderError("Не удалось прочитать фотографию. Выберите другой снимок.");
-  const issue = photoIssue(size.width, size.height, slot.kind);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let image;
+  try {
+    if (bytes.at(-2) !== 255 || bytes.at(-1) !== 217) throw new Error("Missing JPEG end marker");
+    // Decode one prepared image at a time. Never accept a valid header alone.
+    image = decodeJpeg(bytes, {
+      tolerantDecoding: false, allowTruncated: false, formatAsRGBA: false,
+      maxResolutionInMP: 8, maxMemoryUsageInMB: 64,
+    });
+  } catch {
+    throw orderError(slot.label + ". " + unreadablePhotoMessage);
+  }
+  const issue = photoIssue(image.width, image.height, slot.kind, replacing);
   if (issue) throw orderError(slot.label + ". " + issue);
+  if (hasBlankPhotoEdge(image.data, image.width, image.height, 3)) throw orderError(slot.label + ". " + incompletePhotoMessage);
   return file;
 }
 
@@ -119,8 +116,9 @@ async function patchOrderDetails(env, request, row) {
   const [issue] = Object.values(orderEditIssues(order, draft));
   if (issue) throw orderError(issue);
   const replacements = new Map();
+  const existing = new Set(orderPhotos(order).map(slot => slot.file));
   for (const slot of orderEditSlots(order, draft)) {
-    if (form.has(slot.file)) replacements.set(slot.file, await readPhoto(form, slot));
+    if (form.has(slot.file)) replacements.set(slot.file, await readPhoto(form, slot, existing.has(slot.file)));
   }
   const { kept, missing } = orderEditPhotos(order, draft, new Set(replacements.keys()));
   if (missing.length) throw orderError("Загрузите фотографию «" + missing[0].label + "».");

@@ -6,6 +6,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { orderZip } from "../shared/ded-moroz-zip.js";
 import sharp from "sharp";
+import { hasBlankPhotoEdge, incompletePhotoMessage } from "../shared/ded-moroz-photo.ts";
 import {
   orderCodePattern, orderEditConflict, orderEditIssues, orderEditPhotos, orderEditSlots, orderFromDraft, orderPhotoPattern,
   orderPhotos, orderProgress, orderRequestKeyPattern, orderWithEdits, photoIssue, photoLimit, photoSlots,
@@ -53,11 +54,13 @@ export async function decodePhoto(bytes) {
   finally { await rm(dir, { recursive: true, force: true }); }
 }
 
-async function photoForSlot(input, slot) {
+async function photoForSlot(input, slot, replacing = false) {
   const jpeg = await decodePhoto(input);
   const { width, height } = await sharp(jpeg).metadata();
-  const issue = photoIssue(width, height, slot.kind);
+  const issue = photoIssue(width, height, slot.kind, replacing);
   if (issue) throw problem(slot.label + ". " + issue);
+  const pixels = await sharp(jpeg).resize(64, 64, { fit: "fill" }).removeAlpha().toColourspace("srgb").raw().toBuffer();
+  if (hasBlankPhotoEdge(pixels, 64, 64, 3)) throw problem(slot.label + ". " + incompletePhotoMessage);
   return jpeg;
 }
 
@@ -171,7 +174,10 @@ export function orderStore(root, { telegramNotifications = false } = {}) {
       for (const slot of slots) {
         if (!kept.has(slot.file)) continue;
         const target = path.join(stagedDir, slot.file);
-        if (replacements.has(slot.file)) await writeFile(target, await photoForSlot(replacements.get(slot.file), slot));
+        if (replacements.has(slot.file)) {
+          const replacing = orderPhotos(order).some(previous => previous.file === slot.file);
+          await writeFile(target, await photoForSlot(replacements.get(slot.file), slot, replacing));
+        }
         else await copyFile(path.join(currentDir, slot.file), target);
       }
       // A single metadata rename publishes the whole set of photographs.
