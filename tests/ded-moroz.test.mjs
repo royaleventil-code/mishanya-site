@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
-import { allDraftIssues, cities, maxPhotos, newChild, newDraft, orderEditDraft, orderEditIssues, orderEditPhotos, orderFromDraft, orderPhotoPattern, orderPhotos, orderWithEdits, photoIssue, photoSlots, validateDraft, whatsappContactDigits } from "../shared/ded-moroz.ts";
+import { allDraftIssues, cities, maxPhotos, newChild, newDraft, orderEditDraft, orderEditIssues, orderEditPhotos, orderFromDraft, orderPhotoPattern, orderPhotos, orderWithEdits, photoSlots, validateDraft, whatsappContactDigits } from "../shared/ded-moroz.ts";
 import { decodePhoto, orderStore, zipFiles } from "../scripts/ded-moroz-files.mjs";
 import { createTelegramOrderNotifier, loadTelegramSettings, saveTelegramSettings, setupChats } from "../scripts/ded-moroz-telegram.mjs";
 import { formatOrderNotice } from "../shared/ded-moroz-telegram.js";
@@ -114,11 +114,11 @@ test("the city list uses the current name and older drafts still submit", () => 
   assert.deepEqual(allDraftIssues(saved), {});
   assert.equal(orderFromDraft(saved, "DM-2026-0001", new Date()).city, currentName);
 });
-test("photos require the correct size and orientation, older archives retain their files", () => {
-  assert.equal(photoIssue(799,1200,"portrait"),"Фото слишком маленькое, выберите другое");
-  assert.ok(photoIssue(1000,800,"portrait")); assert.ok(photoIssue(800,800,"family"));
-  assert.equal(photoIssue(800,800,"portrait"),""); assert.equal(photoIssue(1000,800,"family"),"");
-  assert.equal(photoIssue(1000, 800, "extra"), "");
+test("photo labels describe the scene and older archives retain their files", () => {
+  const labels = ["Портрет", "Фото любимого занятия", "Ещё одно фото ребёнка", "Семейное фото"];
+  assert.deepEqual(photoSlots(draft(1).children).map(s => s.label), labels);
+  assert.deepEqual(orderPhotos(orderFromDraft(draft(1), "DM-2026-0001", new Date())).map(s => s.label), labels);
+  assert.deepEqual(photoSlots(draft(2).children).map(s => s.label), ["Портрет · соня", "Портрет · миша", "Семейное фото"]);
   const oldSingle = orderFromDraft(draft(1), "DM-2026-0001", new Date());
   oldSingle.children[0].photos.pop();
   assert.deepEqual(orderPhotos(oldSingle).map(slot => slot.file), ["child1_1.jpg", "child1_2.jpg", "family.jpg"]);
@@ -128,10 +128,23 @@ test("photos require the correct size and orientation, older archives retain the
   const legacy = { photos:{portrait:"photo1.jpg",activity:"photo2.jpg",drawing:"photo3.jpg",family:"photo4.jpg"} };
   assert.deepEqual(orderPhotos(legacy).map(s => s.file), Object.values(legacy.photos));
 });
+test("small, panoramic and vertical photos in different formats retain the whole frame", async t => {
+  const root = await mkdtemp(path.join(tmpdir(), "greeting-test-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const store = orderStore(root);
+  const inputs = [[300, 140, "webp"], [960, 80, "png"], [48, 48, "gif"], [90, 240, "tiff"]];
+  const files = await Promise.all(inputs.map(([width, height, format]) =>
+    sharp({ create: { width, height, channels: 3, background: "#367793" } }).toFormat(format).toBuffer()));
+  const order = await store.create(draft(1), randomUUID(), files);
+  for (const [i, slot] of photoSlots(draft(1).children).entries()) {
+    const meta = await sharp(await store.photo(order.order_id, slot.file)).metadata();
+    assert.deepEqual([meta.width, meta.height, meta.format], [...inputs[i].slice(0, 2), "jpeg"]);
+  }
+});
 test("orders for one to four children reach matching folders and survive a retry", async t => {
   const root = await mkdtemp(path.join(tmpdir(), "greeting-test-")); t.after(() => rm(root,{recursive:true,force:true}));
   const store = orderStore(root);
-  await assert.rejects(decodePhoto(Buffer.from("text file in disguise")), /JPG/);
+  await assert.rejects(decodePhoto(Buffer.from("text file in disguise")), /прочитать фотографию/);
   for (const count of [1, 2, 3, 4]) {
     const d = draft(count), key = randomUUID(), photos = await pictures(count);
     await assert.rejects(store.create(d,key,[...photos.slice(0,-1), Buffer.from("bad")]));
@@ -198,7 +211,7 @@ test("changing family size requires new photos and keeps the current order if on
   await assert.rejects(store.edit(id, "initial", edits, new Map()), /Портрет · Лаша/);
   const replacement = await sharp({ create: { width: 800, height: 950, channels: 3, background: "#25648e" } }).jpeg().toBuffer();
   const files = new Map([["child1_1.jpg", replacement], ["child3_1.jpg", Buffer.from("invalid image")]]);
-  await assert.rejects(store.edit(id, "initial", edits, files), /JPG/);
+  await assert.rejects(store.edit(id, "initial", edits, files), /прочитать фотографию/);
   assert.deepEqual(await store.archive(id), before);
   assert.ok(!(await readdir(path.join(root, "orders", id))).some(name => name.startsWith("photos-")));
 

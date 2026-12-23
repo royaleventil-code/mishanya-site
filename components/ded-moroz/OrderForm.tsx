@@ -226,8 +226,8 @@ export function OrderForm({ staff }: FormProps) {
       {step === 1 && <ChildrenFields childrenData={draft.children} errors={errors} edit={changeChild} />}
       {step === 2 && <FamilyFields draft={draft} errors={errors} change={change} />}
       {step === 3 && <>
-        <p className={s.note}>Загрузите {slots.length} фото. По короткой стороне — от 800 пикселей. JPG, PNG или HEIC, до 15 МБ за снимок.</p>
-        <div className={s.photos}>{slots.map(slot => <PhotoSlot key={slot.file} slot={slot} value={photos[slot.file]} error={errors["photo-" + slot.file]} onChange={p => addPhoto(slot.file, p)} onBusy={delta => setBusyPhotos(n => n + delta)} />)}</div>
+        <p className={s.note}>Выберите любые {slots.length} фото. Мы сами подготовим их для ролика.</p>
+        <div className={s.photos} data-multiple={draft.children.length > 1}>{slots.map(slot => <PhotoSlot key={slot.file} slot={slot} value={photos[slot.file]} error={errors["photo-" + slot.file]} onChange={p => addPhoto(slot.file, p)} onBusy={delta => setBusyPhotos(n => n + delta)} />)}</div>
       </>}
       {step === 4 && <>
         <p className={s.note}>Видеопоздравление получит родитель в WhatsApp.</p>

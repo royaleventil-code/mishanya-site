@@ -1,6 +1,6 @@
-import { decodePhoto, orderPattern, problem, zipFiles } from "./ded-moroz-files.mjs";
+import { orderPattern, problem, zipFiles } from "./ded-moroz-files.mjs";
 import { readOrderAttribution } from "../shared/ded-moroz-attribution.ts";
-import { allDraftIssues, maxPhotos, orderPhotoPattern, orderSessionPath, orderStaffPath, photoLimit, photoSlots, readOrderEditDraft, readOrderPatch, readSecondVideoReference, secondVideoUnavailable } from "../shared/ded-moroz.ts";
+import { allDraftIssues, maxPhotos, orderPhotoPattern, orderSessionPath, orderStaffPath, photoSlots, preparedPhotoLimit, readOrderEditDraft, readOrderPatch, readSecondVideoReference, secondVideoUnavailable } from "../shared/ded-moroz.ts";
 
 async function body(req, limit) {
   const parts = []; let size = 0;
@@ -53,13 +53,9 @@ export function greetingRequestHandler(store, servePage, notifyPendingOrders) {
       const route = url.pathname.replace(orderStaffPath, "/api/ded-moroz/orders");
       const [, , , action, id, sub] = route.split("/");
       if (req.method === "GET" && action === "ping") return sendJson(res, 200, { service: "mishanya-ded-moroz" });
-      if (req.method === "POST" && action === "decode") {
-        const jpg = await decodePhoto(await body(req, photoLimit));
-        res.writeHead(200, { "Content-Type": "image/jpeg" }); return res.end(jpg);
-      }
       if (action !== "orders") throw problem("Маршрут не найден.", 404);
       if (!id && req.method === "POST") {
-        const form = await readForm(req, maxPhotos * photoLimit + 256 * 1024);
+        const form = await readForm(req, maxPhotos * preparedPhotoLimit + 256 * 1024);
         const draft = parseJSON(form.get("draft"));
         const token = form.get("key");
         if (typeof token !== "string" || !/^[a-f\d-]{36}$/i.test(token)) throw problem("Обновите страницу и повторите отправку.");
@@ -73,7 +69,7 @@ export function greetingRequestHandler(store, servePage, notifyPendingOrders) {
         const photos = [];
         for (const slot of photoSlots(draft.children)) {
           const file = form.get(slot.file);
-          if (!file || typeof file === "string" || !file.size || file.size > photoLimit) throw problem("Загрузите фото «" + slot.label + "» до 15 МБ.");
+          if (!file || typeof file === "string" || !file.size) throw problem("Загрузите фото «" + slot.label + "».");
           photos.push(Buffer.from(await file.arrayBuffer()));
         }
         const attribution = staff ? undefined : readOrderAttribution(field => form.get(field));
@@ -101,14 +97,14 @@ export function greetingRequestHandler(store, servePage, notifyPendingOrders) {
           return sendJson(res, 200, { order: publicOrder(order), revision: order.edit_revision ?? "initial" });
         }
         if (req.method === "PATCH") {
-          const form = await readForm(req, (maxPhotos + 1) * photoLimit + 256 * 1024);
+          const form = await readForm(req, (maxPhotos + 1) * preparedPhotoLimit + 256 * 1024);
           const raw = form.get("draft");
           const draft = typeof raw === "string" && raw.length <= 32_768 && readOrderEditDraft(parseJSON(raw));
           if (!draft) throw problem("Проверьте поля анкеты.");
           const photos = new Map();
           for (const [name, file] of form) {
             if (!orderPhotoPattern.test(name)) continue;
-            if (typeof file === "string" || !file.size || file.size > photoLimit) throw problem("Выберите фото размером до 15 МБ.");
+            if (typeof file === "string" || !file.size) throw problem("Выберите фотографию.");
             photos.set(name, Buffer.from(await file.arrayBuffer()));
           }
           const order = await store.edit(id, form.get("revision"), draft, photos);

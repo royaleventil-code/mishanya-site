@@ -67,7 +67,7 @@
 .dm-steps [data-state=current] span,.dm-steps [data-state=done] span { color:white; background:var(--pine); border-color:var(--pine) }
 .dm-form,.dm-receipt { padding:clamp(20px,2.5vw,37px) }
 .dm-form-body>h3,.dm-book h3,.dm-receipt h3,.dm-dialog h2 { font-size:clamp(1.4rem,2.1vw,2rem); line-height:1.15; font-weight:900; letter-spacing:-.045em; color:var(--dark) }
-.dm-form-note,.dm-hint,.dm-photo-slot>p,.dm-book-copy li p,.dm-receipt p,.dm-dialog-caption p { color:var(--muted) }
+.dm-form-note,.dm-hint,.dm-book-copy li p,.dm-receipt p,.dm-dialog-caption p { color:var(--muted) }
 .dm-form-note { margin-top:8px!important; margin-bottom:23px!important }
 .dm-child { min-width:0; margin:16px 0 0; border:1px solid #dbdfd2; border-radius:13px; background:#fafbf5; padding:13px 17px 17px; position:relative }
 .dm-child-tools { display:flex; align-items:center; justify-content:space-between; gap:12px; color:var(--dark) }
@@ -110,7 +110,7 @@
 .dm-slot-heading,.dm-slot-heading span { display:flex; align-items:center; justify-content:space-between; gap:6px; color:#4f6952 }
 .dm-slot-heading span { font-size:.84rem }
 .dm-photo-slot h4,.dm-receipt h4 { font-size:1.15rem; color:var(--dark) }
-.dm-photo-slot>p { font-size:.92rem; flex-grow:1 }
+.dm-photo-slot .dm-slot-heading { margin-bottom:auto }
 .dm-upload { margin-top:5px; width:100% }
 .dm-crop-space { display:grid; justify-items:center; padding:4px 0 }
 .dm-crop { width:100%; max-width:205px; overflow:hidden; border-radius:7px; background:#dae0d4 }

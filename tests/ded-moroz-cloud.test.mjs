@@ -208,7 +208,6 @@ test("customer uploads reject partial or truncated JPEGs before writing any orde
     [await testPortrait(1182, 2560, 239), /не полностью/],
     [await testPortrait(800, 1200, 0), /не полностью/],
     [truncated, /прочитать/],
-    [await testPortrait(739, 1600, 1600), /маленькое/],
   ]) {
     const response = await submit(env, key, file);
     assert.equal(response.status, 400);
@@ -223,6 +222,24 @@ test("customer uploads reject partial or truncated JPEGs before writing any orde
   }
   // A portrait with white margins and a centred subject still works on retry.
   assert.equal((await submit(env, key, normal)).status, 201);
+});
+
+test("the Pages API accepts all frame shapes and resolutions for each photo role", async t => {
+  const { env } = fixture(t);
+  t.mock.method(globalThis, "fetch", async () => Response.json({
+    success: true, hostname: new URL(origin).hostname, action: "ded_moroz_order",
+  }));
+  const one = { ...draft, children_count: 1, children: draft.children.slice(0, 1) };
+  const photos = {
+    "child1_1.jpg": await testPortrait(320, 180, 180),
+    "child1_2.jpg": await testPortrait(2560, 95, 95),
+    "child1_3.jpg": await testPortrait(44, 44, 44),
+    "family.jpg": await testPortrait(120, 450, 450),
+  };
+  const response = await submit(env, crypto.randomUUID(), photos["child1_1.jpg"], "pass", undefined, one, photos);
+  assert.equal(response.status, 201);
+  const result = await submit(env, crypto.randomUUID(), await testPortrait(739, 1600, 1600));
+  assert.equal(result.status, 201);
 });
 
 test("the Pages API saves a single complete order, protects access and preserves the customer's phone", async t => {
@@ -510,7 +527,7 @@ test("the Pages API saves a single complete order, protects access and preserves
     assert.ok(Buffer.from(await zip.arrayBuffer()).includes("child1_3.jpg"));
   });
 
-  await t.test("staff can replace a portrait with a tall 739px copy but cannot save a partial replacement", async () => {
+  await t.test("staff can replace a portrait with a small landscape photo but cannot save a partial replacement", async () => {
     const created = await call(staff, { method: "POST", body: orderForm(crypto.randomUUID(), jpeg) });
     const { order_id: id } = await created.json();
     const target = staff + "/" + id;
@@ -525,9 +542,8 @@ test("the Pages API saves a single complete order, protects access and preserves
     const partial = await replace(await testPortrait(739, 1600, 90));
     assert.equal(partial.status, 400);
     assert.match((await partial.json()).error, /не полностью/);
-    assert.equal((await replace(await testPortrait(719, 1600, 1600))).status, 400);
     assert.deepEqual(await (await call(target + "/child1_1.jpg")).arrayBuffer(), await jpeg.arrayBuffer());
-    const good = await testPortrait(739, 1600, 1600);
+    const good = await testPortrait(310, 125, 125);
     assert.equal((await replace(good)).status, 200);
     assert.deepEqual(await (await call(target + "/child1_1.jpg")).arrayBuffer(), await good.arrayBuffer());
     assert.deepEqual(await (await call(target + "/child2_1.jpg")).arrayBuffer(), await jpeg.arrayBuffer());

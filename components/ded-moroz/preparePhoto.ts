@@ -1,4 +1,4 @@
-import { photoIssue, photoLimit, preparedPhotoLimit, type PhotoSlotInfo } from "@/shared/ded-moroz";
+import { preparedPhotoLimit } from "@/shared/ded-moroz";
 import { hasBlankPhotoEdge, incompletePhotoMessage, unreadablePhotoMessage } from "@/shared/ded-moroz-photo";
 import type { Photo } from "./draft";
 
@@ -26,13 +26,13 @@ export async function checkPreparedPhoto(photo: Photo) {
   if (hasBlankPhotoEdge(ctx.getImageData(0, 0, 64, 64).data, 64, 64, 4)) throw new Error(incompletePhotoMessage);
 }
 
-async function renderPhoto(source: ImageBitmap | HTMLImageElement, slot: PhotoSlotInfo, replacing: boolean): Promise<Photo> {
-  const w = source.width, h = source.height;
-  const issue = photoIssue(w, h, slot.kind, replacing);
-  if (issue) throw new RangeError(issue);
-  const scale = Math.min(1, Math.max(2560 / Math.max(w, h), 800 / Math.min(w, h)));
-  const width = Math.round(w * scale), height = Math.round(h * scale);
-  if (width * height > 8_000_000) throw new RangeError("Выберите фото с менее вытянутыми пропорциями.");
+async function renderPhoto(source: ImageBitmap | HTMLImageElement, longSide = 2560): Promise<Photo> {
+  const w = source instanceof HTMLImageElement ? source.naturalWidth : source.width;
+  const h = source instanceof HTMLImageElement ? source.naturalHeight : source.height;
+  if (!w || !h) throw new Error(unreadablePhotoMessage);
+  // Fit the entire frame, including panoramas. Never enlarge a small original.
+  const scale = Math.min(1, longSide / Math.max(w, h));
+  const width = Math.max(1, Math.round(w * scale)), height = Math.max(1, Math.round(h * scale));
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -53,47 +53,62 @@ async function renderPhoto(source: ImageBitmap | HTMLImageElement, slot: PhotoSl
       const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/jpeg", quality));
       if (blob?.size && blob.size <= preparedPhotoLimit) return { blob, width, height };
     }
-    throw new Error(unreadablePhotoMessage);
+    // A noisy frame may still exceed the storage budget at lower JPEG quality.
+    // Redraw from the original rather than asking the customer to resize it.
+    if (Math.max(width, height) <= 1) throw new Error(unreadablePhotoMessage);
   } finally { canvas.width = canvas.height = 0; }
+  return renderPhoto(source, Math.floor(Math.max(width, height) * 0.75));
 }
 
-async function prepare(file: File, slot: PhotoSlotInfo, replacing: boolean, local: boolean) {
-  if (!file.size || file.size > photoLimit) throw new Error("Выберите фото размером до 15 МБ.");
-  // Snapshot the entire file before drawing, including files picked from cloud storage.
-  const bytes = await file.arrayBuffer().catch(() => { throw new Error(unreadablePhotoMessage); });
-  if (bytes.byteLength !== file.size) throw new Error(incompletePhotoMessage);
-  const blob = new Blob([bytes], { type: file.type });
+// Only fetch an extra decoder if this browser cannot open the original itself.
+// Inspect the contents because gallery pickers can omit extensions and MIME types.
+async function decodeCameraFile(blob: Blob): Promise<ImageBitmap> {
+  const header = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
+  if (String.fromCharCode(...header.subarray(4, 8)) === "ftyp") {
+    const { heicTo } = await import("heic-to/csp");
+    return heicTo({ blob, type: "bitmap" });
+  }
+  if ((header[0] === 73 && header[1] === 73 && header[2] === 42 && header[3] === 0) ||
+      (header[0] === 77 && header[1] === 77 && header[2] === 0 && header[3] === 42)) {
+    const tiff = await import("utif");
+    const bytes = await blob.arrayBuffer();
+    const [frame] = tiff.decode(bytes);
+    tiff.decodeImage(bytes, frame);
+    const rgba = new Uint8ClampedArray(tiff.toRGBA8(frame));
+    return createImageBitmap(new ImageData(rgba, frame.width, frame.height));
+  }
+  throw new Error(unreadablePhotoMessage);
+}
+
+async function renderBitmap(bitmap: ImageBitmap) {
+  try { return await renderPhoto(bitmap); }
+  finally { bitmap.close(); }
+}
+
+async function prepare(file: File) {
+  if (!file.size) throw new Error(unreadablePhotoMessage);
+  // Read cloud-backed files to completion without copying the whole file into a JS array.
+  const blob = await new Response(file).blob().catch(() => { throw new Error(unreadablePhotoMessage); });
+  if (blob.size !== file.size) throw new Error(incompletePhotoMessage);
   if (typeof createImageBitmap === "function") {
-    let bitmap: ImageBitmap | undefined;
     try {
-      bitmap = await createImageBitmap(blob);
-      const photo = await renderPhoto(bitmap, slot, replacing);
-      bitmap.close();
-      bitmap = undefined;
+      const photo = await renderBitmap(await createImageBitmap(blob));
       await checkPreparedPhoto(photo);
       return photo;
-    } catch (error) {
-      if (error instanceof RangeError) throw error;
-      // Retry with a different decoder and a fresh canvas.
-    } finally { bitmap?.close(); }
+    } catch { /* Retry with an independent decoder and a fresh canvas. */ }
   }
-  let source: HTMLImageElement;
-  try { source = await loadImage(blob); }
-  catch {
-    if (!local) throw new Error("Браузер не смог открыть снимок. Выберите JPG или PNG.");
-    const res = await fetch("/api/ded-moroz/decode", { method: "POST", body: blob });
-    if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || unreadablePhotoMessage);
-    source = await loadImage(await res.blob());
-  }
-  const photo = await renderPhoto(source, slot, replacing);
+  const image = await loadImage(blob).catch(() => null);
+  const photo = image ? await renderPhoto(image) : await renderBitmap(
+    await decodeCameraFile(blob).catch(() => { throw new Error(unreadablePhotoMessage); }),
+  );
   await checkPreparedPhoto(photo);
   return photo;
 }
 
 // Keep at most one camera image and its full-size canvas in memory.
 let pending = Promise.resolve();
-export function preparePhoto(file: File, slot: PhotoSlotInfo, replacing: boolean, local: boolean) {
-  const job = pending.then(() => prepare(file, slot, replacing, local));
+export function preparePhoto(file: File) {
+  const job = pending.then(() => prepare(file));
   pending = job.then(() => {}, () => {});
   return job;
 }

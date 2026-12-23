@@ -1,7 +1,7 @@
 import { Fragment } from "react";
-import { BookOpen, Camera, ChevronDown } from "lucide-react";
+import { BookOpen, Camera } from "lucide-react";
 import type { Locale } from "@/lib/i18n";
-import { counts, photoLimit, photoSlots } from "@/shared/ded-moroz";
+import { counts, photoSlots } from "@/shared/ded-moroz";
 import s from "./video-greeting.module.css";
 
 const bookEntries = {
@@ -21,7 +21,6 @@ const bookEntries = {
 
 export function GreetingPreparation({ locale, price }: { locale: Locale; price: number }) {
   const he = locale === "he";
-  const maxMB = photoLimit / (1024 * 1024);
   return <section id="prepare" aria-labelledby="prepare-title">
     <h2 id="prepare-title">{he ? "מה להכין?" : "Что подготовить"}</h2>
     <p className={s.prepIntro}>
@@ -49,14 +48,9 @@ export function GreetingPreparation({ locale, price }: { locale: Locale; price: 
                 <div>
                   <h3>{total} {he ? "תמונות" : total === 5 ? "фотографий" : "фотографии"}</h3>
                   <p>{he
-                    ? (single ? "תמונת פנים, תמונה בזמן פעילות אהובה, עוד תמונה של הילד או הילדה ותמונה משפחתית לרוחב." : "תמונת פנים נפרדת של כל ילד ותמונה משפחתית אחת לרוחב.")
-                    : (single ? "Портрет, фото за любимым занятием, ещё один снимок ребёнка и горизонтальное семейное фото." : "По одному портрету каждого ребёнка и одно горизонтальное семейное фото.")}</p>
-                  <details>
-                    <summary>{he ? "אילו תמונות מתאימות?" : "Какие фото подойдут?"}<ChevronDown size={15} aria-hidden /></summary>
-                    <p>{he
-                      ? <>{single ? "שתי התמונות הראשונות צריכות להיות אנכיות או מרובעות." : "תמונות הפנים צריכות להיות אנכיות או מרובעות."} אפשר להעלות קובצי <bdi>JPG, PNG</bdi> או HEIC עד <bdi>{maxMB} MB</bdi> לתמונה. לפחות 800 פיקסלים בצד הקצר.</>
-                      : <>{single ? "Первые два снимка" : "Портреты"} — вертикальные или квадратные. JPG, PNG или HEIC, от 800 пикселей по короткой стороне, до {maxMB} МБ за фото.</>}</p>
-                  </details>
+                    ? (single ? "תמונת פנים, תמונה בזמן פעילות אהובה, עוד תמונה של הילד או הילדה ותמונה משפחתית." : "תמונת פנים של כל ילד ותמונה משפחתית אחת.")
+                    : (single ? "Портрет, фото любимого занятия, ещё один снимок ребёнка и семейное фото." : "По одному портрету каждого ребёнка и одно семейное фото.")}</p>
+                  <p>{he ? "אפשר לבחור כל תמונה. אנחנו נתאים את התמונות לסרטון." : "Подойдут любые снимки. Мы сами подготовим их для ролика."}</p>
                 </div>
               </div>
               <div>

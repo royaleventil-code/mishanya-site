@@ -6,10 +6,10 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { orderZip } from "../shared/ded-moroz-zip.js";
 import sharp from "sharp";
-import { hasBlankPhotoEdge, incompletePhotoMessage } from "../shared/ded-moroz-photo.ts";
+import { hasBlankPhotoEdge, incompletePhotoMessage, unreadablePhotoMessage } from "../shared/ded-moroz-photo.ts";
 import {
   orderCodePattern, orderEditConflict, orderEditIssues, orderEditPhotos, orderEditSlots, orderFromDraft, orderPhotoPattern,
-  orderPhotos, orderProgress, orderRequestKeyPattern, orderWithEdits, photoIssue, photoLimit, photoSlots,
+  orderPhotos, orderProgress, orderRequestKeyPattern, orderWithEdits, photoSlots,
   secondVideoPhoneIssue, secondVideoUnavailable, whatsappContactDigits,
 } from "../shared/ded-moroz.ts";
 import { videoGreetingPrice } from "../shared/ded-moroz-pricing.js";
@@ -34,14 +34,11 @@ async function convertHeic(dir) {
   }
 }
 export async function decodePhoto(bytes) {
-  if (!bytes.length || bytes.length > photoLimit) throw problem("Каждое фото должно быть не больше 15 МБ.");
+  if (!bytes.length) throw problem(unreadablePhotoMessage);
   const heic = bytes.toString("ascii", 4, 8) === "ftyp" && /heic|heix|hevc|hevx|mif1|msf1/.test(bytes.toString("ascii", 8, 60)) && !/avif|avis/.test(bytes.toString("ascii", 8, 60));
-  const jpg = bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
-  const png = bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
-  if (!(jpg || png || heic)) throw problem("Выберите файл JPG, PNG или HEIC.");
   const toJpeg = input => sharp(input, imageOptions).rotate().flatten({ background: "#ffffff" }).jpeg({ quality: 90 }).toBuffer();
   try { return await toJpeg(bytes); } catch {
-    if (!heic) throw problem("Не удалось открыть фотографию. Попробуйте другой файл.");
+    if (!heic) throw problem(unreadablePhotoMessage);
   }
   const dir = await mkdtemp(path.join(tmpdir(), "mishanya-heic-"));
   try {
@@ -50,15 +47,12 @@ export async function decodePhoto(bytes) {
     const files = (await readdir(dir)).filter(name => /^photo(?:[-_]\d+)?\.jpg$/i.test(name)).sort();
     if (!files.length) throw new Error("No decoded frame");
     return await toJpeg(path.join(dir, files[0]));
-  } catch { throw problem("Не удалось прочитать HEIC. Выберите другой снимок или версию в JPG."); }
+  } catch { throw problem(unreadablePhotoMessage); }
   finally { await rm(dir, { recursive: true, force: true }); }
 }
 
-async function photoForSlot(input, slot, replacing = false) {
+async function photoForSlot(input, slot) {
   const jpeg = await decodePhoto(input);
-  const { width, height } = await sharp(jpeg).metadata();
-  const issue = photoIssue(width, height, slot.kind, replacing);
-  if (issue) throw problem(slot.label + ". " + issue);
   const pixels = await sharp(jpeg).resize(64, 64, { fit: "fill" }).removeAlpha().toColourspace("srgb").raw().toBuffer();
   if (hasBlankPhotoEdge(pixels, 64, 64, 3)) throw problem(slot.label + ". " + incompletePhotoMessage);
   return jpeg;
@@ -174,10 +168,7 @@ export function orderStore(root, { telegramNotifications = false } = {}) {
       for (const slot of slots) {
         if (!kept.has(slot.file)) continue;
         const target = path.join(stagedDir, slot.file);
-        if (replacements.has(slot.file)) {
-          const replacing = orderPhotos(order).some(previous => previous.file === slot.file);
-          await writeFile(target, await photoForSlot(replacements.get(slot.file), slot, replacing));
-        }
+        if (replacements.has(slot.file)) await writeFile(target, await photoForSlot(replacements.get(slot.file), slot));
         else await copyFile(path.join(currentDir, slot.file), target);
       }
       // A single metadata rename publishes the whole set of photographs.

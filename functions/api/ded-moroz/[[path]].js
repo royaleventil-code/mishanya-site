@@ -5,7 +5,7 @@ import { hasStaffSession, revokeStaffSession, staffAccounts, staffCookie, staffL
 import { readOrderAttribution } from "../../../shared/ded-moroz-attribution.ts";
 import {
   allDraftIssues, maxPhotos, orderEditConflict, orderEditIssues, orderEditPhotos, orderEditSlots, orderPhotoPattern,
-  orderPhotos, orderRequestKeyPattern, orderWithEdits, photoIssue, photoSlots, preparedPhotoLimit, readOrderEditDraft,
+  orderRequestKeyPattern, orderWithEdits, photoSlots, preparedPhotoLimit, readOrderEditDraft,
   readOrderPatch, readSecondVideoReference, secondVideoUnavailable,
 } from "../../../shared/ded-moroz.ts";
 import { orderZip } from "../../../shared/ded-moroz-zip.js";
@@ -73,7 +73,8 @@ async function verifyOrderToken(request, secret, token) {
     value.hostname === new URL(request.url).hostname;
 }
 
-async function readPhoto(form, slot, replacing = false) {
+// The form converts the selected image to a JPEG before sending the order.
+async function readPhoto(form, slot) {
   const file = form.get(slot.file);
   if (!file || typeof file === "string" || file.type !== "image/jpeg" ||
     file.size < 8 || file.size > preparedPhotoLimit) {
@@ -91,8 +92,6 @@ async function readPhoto(form, slot, replacing = false) {
   } catch {
     throw orderError(slot.label + ". " + unreadablePhotoMessage);
   }
-  const issue = photoIssue(image.width, image.height, slot.kind, replacing);
-  if (issue) throw orderError(slot.label + ". " + issue);
   if (hasBlankPhotoEdge(image.data, image.width, image.height, 3)) throw orderError(slot.label + ". " + incompletePhotoMessage);
   return file;
 }
@@ -116,9 +115,8 @@ async function patchOrderDetails(env, request, row) {
   const [issue] = Object.values(orderEditIssues(order, draft));
   if (issue) throw orderError(issue);
   const replacements = new Map();
-  const existing = new Set(orderPhotos(order).map(slot => slot.file));
   for (const slot of orderEditSlots(order, draft)) {
-    if (form.has(slot.file)) replacements.set(slot.file, await readPhoto(form, slot, existing.has(slot.file)));
+    if (form.has(slot.file)) replacements.set(slot.file, await readPhoto(form, slot));
   }
   const { kept, missing } = orderEditPhotos(order, draft, new Set(replacements.keys()));
   if (missing.length) throw orderError("Загрузите фотографию «" + missing[0].label + "».");

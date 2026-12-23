@@ -70,7 +70,7 @@ export function readOrderPatch(value: unknown): OrderPatch | null {
   return Object.keys(patch).length ? patch : null;
 }
 
-export const photoLimit = 15 * 1024 * 1024;
+// Internal budget for the JPEG sent to storage, independent of the customer's file.
 export const preparedPhotoLimit = 3 * 1024 * 1024;
 export const maxPhotos = 5;
 export const orderPhotoPattern = /^(?:child[1-5]_1|child1_[23]|family|photo[1-4])\.jpg$/;
@@ -92,36 +92,23 @@ function qualifier(children: Child[], index: number) {
 export function childLabel(children: Child[], index: number) {
   return [formattedName(children[index].name.trim()), qualifier(children, index)].filter(Boolean).join(" ");
 }
-export type PhotoSlotInfo = { file: string; kind: "portrait" | "activity" | "extra" | "family" | "legacy"; label: string; hint: string };
+export type PhotoSlotInfo = { file: string; kind: "portrait" | "activity" | "extra" | "family" | "legacy"; label: string };
 const singleChildPhotos: PhotoSlotInfo[] = [
-  { file: "child1_2.jpg", kind: "activity", label: "Любимое занятие", hint: "Вертикальное или квадратное фото ребёнка за любимым занятием." },
-  { file: "child1_3.jpg", kind: "extra", label: "Ещё одно фото ребёнка", hint: "Любой снимок, на котором хорошо видно ребёнка." },
+  { file: "child1_2.jpg", kind: "activity", label: "Фото любимого занятия" },
+  { file: "child1_3.jpg", kind: "extra", label: "Ещё одно фото ребёнка" },
 ];
-const familyPhoto: PhotoSlotInfo = {
-  file: "family.jpg", kind: "family", label: "Семейное фото",
-  hint: "Горизонтальный снимок всей семьи. Оставьте немного места вокруг лиц.",
-};
-function portraitPhoto(file: string, name: string, index: number): PhotoSlotInfo {
-  return {
-    file, kind: "portrait", label: "Портрет · " + (name || "ребёнок " + (index + 1)),
-    hint: "Вертикальный или квадратный кадр. Лицо крупно, ребёнок в кадре один.",
-  };
+const familyPhoto: PhotoSlotInfo = { file: "family.jpg", kind: "family", label: "Семейное фото" };
+function portraitPhoto(file: string, name: string, index: number, count: number): PhotoSlotInfo {
+  const label = count === 1 ? "Портрет" : "Портрет · " + (name || "ребёнок " + (index + 1));
+  return { file, kind: "portrait", label };
 }
 function childPhotoSlots(child: { name: string }, index: number, count: number) {
-  const portrait = portraitPhoto("child" + (index + 1) + "_1.jpg", child.name, index);
+  const portrait = portraitPhoto("child" + (index + 1) + "_1.jpg", child.name, index, count);
   return count === 1 ? [portrait, ...singleChildPhotos] : [portrait];
 }
 export function photoSlots(children: { name: string }[]): PhotoSlotInfo[] {
   if (!children.length) return [];
   return [...children.flatMap((child, index) => childPhotoSlots(child, index, children.length)), familyPhoto];
-}
-export function photoIssue(width: number, height: number, kind: PhotoSlotInfo["kind"], replacing = false) {
-  // Staff can replace a damaged portrait with a tall WhatsApp copy at its native size.
-  const minWidth = replacing && kind === "portrait" && height >= 1200 ? 720 : 800;
-  if (width < minWidth || height < 800) return "Фото слишком маленькое, выберите другое";
-  if (kind === "family" && width <= height) return "Выберите горизонтальное семейное фото.";
-  if ((kind === "portrait" || kind === "activity") && width > height) return "Выберите вертикальное или квадратное фото ребёнка.";
-  return "";
 }
 
 type Issues = Record<string, string>;
@@ -210,13 +197,13 @@ export type Order = (NewOrder | LegacyOrder) & {
 export function orderPhotos(order: Order): PhotoSlotInfo[] {
   if ("family_photo" in order) return [
     ...order.children.flatMap((child, index) => child.photos.map(file =>
-      singleChildPhotos.find(slot => slot.file === file) ?? portraitPhoto(file, child.name, index),
+      singleChildPhotos.find(slot => slot.file === file) ?? portraitPhoto(file, child.name, index, order.children.length),
     )),
     { ...familyPhoto, file: order.family_photo },
   ];
-  const labels = ["Портрет", "Любимое занятие", "Рисунок или поделка", "Вся семья"];
+  const labels = ["Портрет", "Фото любимого занятия", "Рисунок или поделка", "Вся семья"];
   return ["portrait","activity","drawing","family"].map((role, i) => ({
-    file: order.photos[role], label: labels[i], kind: "legacy", hint: "",
+    file: order.photos[role], label: labels[i], kind: "legacy",
   }));
 }
 

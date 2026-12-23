@@ -132,10 +132,7 @@
 .materials > div { display: grid; grid-template-columns: 22px 1fr; gap: 10px; }
 .materials > div + div { border-top: 1px solid #c9ddf0; margin-top: 7px; padding-top: 15px; }
 .materials h3 { font-size: 1.09rem; line-height: 1.3; margin-bottom: 4px; }
-.materials summary { display: flex; align-items: center; gap: 5px; cursor: pointer; font-size: .87rem; font-weight: 610; color: var(--accent); min-height: 44px; }
-.materials summary::-webkit-details-marker { display: none; }
-.materials details[open] svg { transform: rotate(180deg); }
-.materials details p { color: #405e7b; font-size: .85rem; line-height: 1.45; padding-bottom: 7px; }
+.materials p + p { margin-top: 6px; }
 .steps { margin-top: 20px; }
 .steps li { display: grid; grid-template-columns: 36px 1fr; gap: 14px; position: relative; }
 .steps li > span { display: grid; place-items: center; background: #e4f0fc; color: var(--accent); width: 36px; height: 36px; border-radius: 50%; font-weight: 850; }
