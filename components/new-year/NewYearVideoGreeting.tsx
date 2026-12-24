@@ -53,7 +53,7 @@ export function NewYearVideoGreeting({ locale, program }: { locale: Locale; prog
   const order = he ? "איך מזמינים" : "Как заказать";
 
   return <article className={s.greeting}>
-    {!he && <GreetingAttribution />}
+    <GreetingAttribution />
     <section className={s.hero} aria-labelledby="greeting-title">
       <div className={s.intro}>
         <h1 id="greeting-title">{program.name[locale]}</h1>
@@ -123,6 +123,9 @@ export function NewYearVideoGreeting({ locale, program }: { locale: Locale; prog
         <a className={s.orderLink} href={he ? href : greetingQuizPath} target={he ? "_blank" : undefined} rel={he ? "noopener noreferrer" : undefined}>
           {he ? "להזמנה בוואטסאפ" : "Заказать видеопоздравление"}<ArrowRight size={18} aria-hidden />
         </a>
+        {he && <a className={s.orderLink} href={greetingQuizPath}>
+          ביצוע הזמנה (טופס ברוסית)<ArrowRight size={18} aria-hidden />
+        </a>}
       </section>
     </div>
   </article>;

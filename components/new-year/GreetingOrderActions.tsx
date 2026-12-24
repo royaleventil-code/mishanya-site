@@ -1,4 +1,4 @@
-import { ArrowRight, MessageCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, MessageCircle } from "lucide-react";
 import { greetingQuizPath, newYearWhatsAppLabel } from "@/data/new-year";
 import type { Locale } from "@/lib/i18n";
 import s from "./greeting-order.module.css";
@@ -10,6 +10,6 @@ export function GreetingOrderActions({ locale, inquiryHref }: { locale: Locale; 
       <MessageCircle size={20} aria-hidden /><span>{he ? "להזמנה בוואטסאפ" : newYearWhatsAppLabel.ru}</span>
     </a>
     {/* The Russian form has its own root layout. Follow the link without client routing. */}
-    {!he && <a href={greetingQuizPath} className={s.order}>Заказать<ArrowRight size={18} aria-hidden /></a>}
+    <a href={greetingQuizPath} className={s.order} title={he ? "טופס ההזמנה ברוסית" : undefined}>{he ? <>ביצוע הזמנה<ArrowLeft size={18} aria-hidden /></> : <>Заказать<ArrowRight size={18} aria-hidden /></>}</a>
   </div>;
 }
