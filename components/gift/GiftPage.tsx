@@ -70,9 +70,9 @@ const COPY = {
     logoAlt: "Мишаня в Стране Чудес",
     eyebrow: "Подарок с праздника",
     title: "200\u00a0₪ на ваш следующий праздник",
-    intro:
-      "Чтобы закрепить за вами скидку, заполните форму ниже и нажмите «Закрепить скидку».",
-    promise: "Скидка действует 12 месяцев",
+    eligibility: "Скидка действует только для новых клиентов.",
+    intro: "Заполните форму и нажмите «Закрепить скидку».",
+    promise: "Срок действия — 12 месяцев",
     gifts: {
       "discount-200": {
         title: "Скидка 200 ₪",
@@ -124,8 +124,8 @@ const COPY = {
     logoAlt: "מישניה בארץ הפלאות",
     eyebrow: "מתנה מהאירוע",
     title: "200\u00a0₪ הנחה לחגיגה הבאה שלכם",
-    intro:
-      "כדי לשמור לכם את ההנחה, מלאו את הטופס למטה ולחצו על „שמירת הנחה“.",
+    eligibility: "ההנחה מיועדת ללקוחות חדשים בלבד.",
+    intro: "מלאו את הטופס ולחצו על „שמירת הנחה“.",
     promise: "ההנחה בתוקף ל-12 חודשים",
     gifts: {
       "discount-200": {
@@ -594,7 +594,10 @@ export function GiftPage() {
               <h1 id="gift-title" className="mx-auto mt-4 max-w-lg text-[32px] font-black leading-[1.08] tracking-tight text-zinc-950 sm:text-[40px]">
                 {copy.title}
               </h1>
-              <p className="mx-auto mt-3 max-w-md text-sm font-semibold leading-6 text-zinc-800 sm:text-base">
+              <strong className="mx-auto mt-4 block max-w-lg rounded-2xl border-2 border-[#5438bc] bg-[#ffeb83] px-3 py-3 text-balance text-lg font-black leading-snug text-[#29175e] shadow-[0_3px_0_#5438bc]">
+                {copy.eligibility}
+              </strong>
+              <p className="mx-auto mt-4 max-w-md text-sm font-semibold leading-6 text-zinc-800 sm:text-base">
                 {copy.intro}
               </p>
               <div className="mt-3 inline-flex items-center gap-2 text-xs font-semibold text-zinc-600">
