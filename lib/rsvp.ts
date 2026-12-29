@@ -168,6 +168,7 @@ async function responseJson<T>(response: Response): Promise<T> {
 
 export async function createRsvpEvent(input: RsvpEventInput, turnstileToken = ""): Promise<CreatedRsvpEvent> {
   const normalizedInput = { ...input, organizerPhone: normalizedPhone(input.organizerPhone) };
+  const languageHint = normalizedInput.locale === "he" ? "&lang=he" : "";
   if (isLocalMode()) {
     const store = loadStore();
     const slug = randomToken(9);
@@ -185,8 +186,8 @@ export async function createRsvpEvent(input: RsvpEventInput, turnstileToken = ""
     return {
       event: publicEvent(record),
       manageToken,
-      publicUrl: `${origin}/invite?event=${encodeURIComponent(slug)}`,
-      manageUrl: `${origin}/my-event#token=${encodeURIComponent(manageToken)}`,
+      publicUrl: `${origin}/invite?event=${encodeURIComponent(slug)}${languageHint}`,
+      manageUrl: `${origin}/my-event#token=${encodeURIComponent(manageToken)}${languageHint}`,
     };
   }
 
@@ -201,8 +202,8 @@ export async function createRsvpEvent(input: RsvpEventInput, turnstileToken = ""
   return {
     event: { ...normalizedInput, slug: result.slug, contactPhone: normalizedInput.contactEnabled ? normalizedInput.organizerPhone : undefined },
     manageToken: result.manageToken,
-    publicUrl: `${origin}/invite?event=${encodeURIComponent(result.slug)}`,
-    manageUrl: `${origin}/my-event#token=${encodeURIComponent(result.manageToken)}`,
+    publicUrl: `${origin}/invite?event=${encodeURIComponent(result.slug)}${languageHint}`,
+    manageUrl: `${origin}/my-event#token=${encodeURIComponent(result.manageToken)}${languageHint}`,
   };
 }
 

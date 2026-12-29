@@ -155,6 +155,16 @@ function statusPresentation(status: RsvpStatus, locale: RsvpLocale) {
   }[status];
 }
 
+function guests(count: number, type: "adults" | "children", locale: RsvpLocale) {
+  if (locale === "he") {
+    if (count === 1) return type === "adults" ? "מבוגר אחד" : "ילד אחד";
+    return `${count} ${COPY.he[type]}`;
+  }
+  const ending = new Intl.PluralRules("ru").select(count);
+  if (type === "adults") return `${count} ${ending === "one" ? "взрослый" : "взрослых"}`;
+  return `${count} ${ending === "one" ? "ребёнок" : ending === "few" ? "ребёнка" : "детей"}`;
+}
+
 function ResponseRow({ response, locale }: { response: RsvpResponse; locale: RsvpLocale }) {
   const copy = COPY[locale];
   const status = statusPresentation(response.status, locale);
@@ -178,8 +188,8 @@ function ResponseRow({ response, locale }: { response: RsvpResponse; locale: Rsv
       </div>
       {response.status === "yes" ? (
         <div className="mt-3 flex flex-wrap gap-2 text-xs font-bold text-zinc-600">
-          <span className="rounded-full bg-zinc-100 px-3 py-1.5">{response.adults} {copy.adults}</span>
-          <span className="rounded-full bg-zinc-100 px-3 py-1.5">{response.children} {copy.children}</span>
+          <span className="rounded-full bg-zinc-100 px-3 py-1.5">{guests(response.adults, "adults", locale)}</span>
+          <span className="rounded-full bg-zinc-100 px-3 py-1.5">{guests(response.children, "children", locale)}</span>
         </div>
       ) : null}
       {response.comment ? <p className="mt-3 whitespace-pre-line rounded-2xl bg-zinc-50 px-3 py-2 text-sm leading-6 text-zinc-700">{response.comment}</p> : null}
@@ -332,28 +342,19 @@ function InvitationHeadlineEditor({
         </div>
       </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <label>
-          <span className="mb-2 block text-sm font-semibold text-zinc-800">{copy.russianHeadline}</span>
-          <input
-            value={drafts.ru}
-            onChange={(input) => updateDraft("ru", input.target.value)}
-            maxLength={140}
-            lang="ru"
-              dir="ltr"
-            className="rsvp-field h-13 w-full rounded-[1rem] px-4 text-base font-medium outline-none"
-          />
-        </label>
-        <label>
-          <span className="mb-2 block text-sm font-semibold text-zinc-800">{copy.hebrewHeadline}</span>
-          <input
-            value={drafts.he}
-            onChange={(input) => updateDraft("he", input.target.value)}
-            maxLength={140}
-            lang="he"
-            dir="rtl"
-            className="rsvp-field h-13 w-full rounded-[1rem] px-4 text-base font-medium outline-none"
-          />
-        </label>
+        {([event.locale, event.locale === "he" ? "ru" : "he"] as const).map((language) => (
+          <label key={language}>
+            <span className="mb-2 block text-sm font-semibold text-zinc-800">{language === "he" ? copy.hebrewHeadline : copy.russianHeadline}</span>
+            <input
+              value={drafts[language]}
+              onChange={(input) => updateDraft(language, input.target.value)}
+              maxLength={140}
+              lang={language}
+              dir={language === "he" ? "rtl" : "ltr"}
+              className="rsvp-field h-13 w-full rounded-[1rem] px-4 text-base font-medium outline-none"
+            />
+          </label>
+        ))}
       </div>
       <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
         <button
@@ -462,6 +463,11 @@ export function EventDashboardPage() {
   const hebrewEvent = localizeRsvpInvitationEvent(data.event, "he");
   const russianUrl = buildRsvpGuestUrl(window.location.origin, data.event.slug, "ru");
   const hebrewUrl = buildRsvpGuestUrl(window.location.origin, data.event.slug, "he");
+  const versions = [
+    { locale: "ru" as const, label: copy.russianLink, event: russianEvent, publicUrl: russianUrl, optionLabel: copy.russianOption, editorLabel: copy.russianEditor, shareLabel: copy.shareRussian },
+    { locale: "he" as const, label: copy.hebrewLink, event: hebrewEvent, publicUrl: hebrewUrl, optionLabel: copy.hebrewOption, editorLabel: copy.hebrewEditor, shareLabel: copy.shareHebrew },
+  ];
+  if (locale === "he") versions.reverse();
   const copyLink = async (linkLocale: RsvpLocale, publicUrl: string) => {
     await navigator.clipboard.writeText(publicUrl);
     setCopiedLocale(linkLocale);
@@ -522,14 +528,15 @@ export function EventDashboardPage() {
             <p className="text-sm font-medium leading-6">{copy.languageHint}</p>
           </div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <ShareLanguageCard key={`${data.event.slug}-ru-${data.event.startsAt}`} locale="ru" event={russianEvent} publicUrl={russianUrl} optionLabel={copy.russianOption} editorLabel={copy.russianEditor} shareLabel={copy.shareRussian} />
-            <ShareLanguageCard key={`${data.event.slug}-he-${data.event.startsAt}`} locale="he" event={hebrewEvent} publicUrl={hebrewUrl} optionLabel={copy.hebrewOption} editorLabel={copy.hebrewEditor} shareLabel={copy.shareHebrew} />
+            {versions.map((version) => (
+              <ShareLanguageCard key={`${data.event.slug}-${version.locale}-${data.event.startsAt}`} {...version} />
+            ))}
           </div>
         </div>
       </section>
 
       <section className="mt-7 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label={copy.attending} value={summary.total} detail={`${summary.adults} ${copy.adults} · ${summary.children} ${copy.children}`} tone="green" />
+        <StatCard label={copy.attending} value={summary.total} detail={`${guests(summary.adults, "adults", locale)} · ${guests(summary.children, "children", locale)}`} tone="green" />
         <StatCard label={copy.declined} value={summary.no} detail={copy.families} tone="red" />
         <StatCard label={copy.thinking} value={summary.maybe} detail={copy.families} tone="amber" />
         <StatCard label={copy.replied} value={summary.replied} detail={copy.families} tone="violet" />
@@ -537,15 +544,12 @@ export function EventDashboardPage() {
 
       <section className="rsvp-material mt-5 rounded-[2rem] p-5 sm:p-7">
         <div className="flex items-center gap-2 text-sm font-semibold"><Link2 className="h-4 w-4 text-[#007aff]" />{copy.guestLink}</div>
-        {([
-          { locale: "ru" as const, label: copy.russianLink, url: russianUrl },
-          { locale: "he" as const, label: copy.hebrewLink, url: hebrewUrl },
-        ]).map((link) => (
+        {versions.map((link) => (
           <div key={link.locale} className="mt-3">
             <p className="rsvp-caption mb-1.5 text-xs font-semibold">{link.label}</p>
             <div className="rsvp-grouped-surface flex items-center gap-2 rounded-[1.15rem] p-2 ps-4">
-              <span className="min-w-0 flex-1 truncate text-sm font-medium" dir="ltr">{link.url}</span>
-              <button type="button" onClick={() => void copyLink(link.locale, link.url)} className="rsvp-pressable inline-flex min-h-11 shrink-0 items-center gap-2 rounded-[0.85rem] bg-[#007aff] px-3 text-sm font-semibold text-white">
+              <span className="min-w-0 flex-1 truncate text-sm font-medium" dir="ltr">{link.publicUrl}</span>
+              <button type="button" onClick={() => void copyLink(link.locale, link.publicUrl)} className="rsvp-pressable inline-flex min-h-11 shrink-0 items-center gap-2 rounded-[0.85rem] bg-[#007aff] px-3 text-sm font-semibold text-white">
                 {copiedLocale === link.locale ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}<span className="hidden sm:inline">{copiedLocale === link.locale ? copy.copied : copy.copy}</span>
               </button>
             </div>

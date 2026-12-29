@@ -218,7 +218,8 @@ export function CreateEventPage() {
   const [form, setForm] = useState<RsvpEventInput>(initialForm);
   const [created, setCreated] = useState<CreatedRsvpEvent | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<"verification" | "request" | null>(null);
+  const [turnstileReset, setTurnstileReset] = useState(0);
   const [turnstileToken, setTurnstileToken] = useState("");
   const copy = COPY[form.locale];
   const minDate = useMemo(() => localDateTimeValue(new Date()), []);
@@ -260,9 +261,9 @@ export function CreateEventPage() {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setError(false);
+    setError(null);
     if (RSVP_TURNSTILE_ENABLED && !turnstileToken) {
-      setError(true);
+      setError("verification");
       return;
     }
     setSubmitting(true);
@@ -270,8 +271,10 @@ export function CreateEventPage() {
       const startsAt = new Date(form.startsAt).toISOString();
       setCreated(await createRsvpEvent({ ...form, startsAt }, turnstileToken));
     } catch {
-      setError(true);
+      setError("request");
+      setTurnstileReset((previous) => previous + 1);
     } finally {
+      setTurnstileToken("");
       setSubmitting(false);
     }
   };
@@ -445,8 +448,11 @@ export function CreateEventPage() {
           </div>
         </section>
 
-        <RsvpTurnstile locale={form.locale} action="rsvp_create" onTokenChange={setTurnstileToken} />
-        {error ? <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-bold text-red-700">{RSVP_TURNSTILE_ENABLED && !turnstileToken ? copy.verification : copy.error}</p> : null}
+        <RsvpTurnstile locale={form.locale} action="rsvp_create" resetKey={turnstileReset} onTokenChange={(token) => {
+          setTurnstileToken(token);
+          if (token && error === "verification") setError(null);
+        }} />
+        {error ? <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-bold text-red-700">{error === "verification" ? copy.verification : copy.error}</p> : null}
         <button
           type="submit"
           disabled={submitting}
