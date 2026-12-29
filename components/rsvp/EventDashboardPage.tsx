@@ -104,7 +104,20 @@ const COPY = {
     ],
     invitationTitle: "ההזמנה שלכם לאורחים",
     invitationHint: "כך האורחים יראו את פרטי המסיבה. בדקו את התאריך, השעה והמקום לפני השליחה.",
-    messagePreview: "טקסט מוכן להודעה",
+    headlineEditorTitle: "עריכת הכותרת בהזמנה",
+    headlineEditorHint: "אחרי השמירה כל האורחים יראו את הכותרת החדשה. אפשר לערוך אותה רק דרך הקישור הפרטי שלכם.",
+    russianHeadline: "כותרת ברוסית",
+    hebrewHeadline: "כותרת בעברית",
+    saveHeadline: "שמירת הכותרת",
+    savingHeadline: "שומרים…",
+    savedHeadline: "הכותרת נשמרה ומוצגת עכשיו לאורחים.",
+    headlineError: "לא הצלחנו לשמור. רעננו את הדף ונסו שוב.",
+    restoreHeadline: "חזרה לכותרת המקורית",
+    languageHint: "אפשר לערוך את הנוסח בכל שפה בנפרד. השינויים נשמרים במכשיר הזה והקישור לאורחים מצורף אוטומטית.",
+    russianOption: "הזמנה ברוסית",
+    hebrewOption: "הזמנה בעברית",
+    russianEditor: "נוסח ההזמנה ברוסית",
+    hebrewEditor: "נוסח ההזמנה בעברית",
     attending: "מגיעים",
     adults: "מבוגרים",
     children: "ילדים",
@@ -112,10 +125,13 @@ const COPY = {
     thinking: "עדיין חושבים",
     replied: "ענו",
     families: "משפחות",
-    guestLink: "קישור לאורחים",
+    guestLink: "קישורים לאורחים",
+    russianLink: "ברוסית",
+    hebrewLink: "בעברית",
     copy: "העתקה",
     copied: "הועתק",
-    share: "שליחת ההזמנה לאורחים",
+    shareRussian: "שליחת הזמנה ברוסית",
+    shareHebrew: "שליחת הזמנה בעברית",
     refresh: "רענון",
     listTitle: "רשימת תשובות",
     emptyTitle: "עדיין אין תשובות",
@@ -269,7 +285,7 @@ function InvitationHeadlineEditor({
   event: ManagedRsvpEvent["event"];
   onSave: (headlines: RsvpInvitationHeadlines) => Promise<ManagedRsvpEvent["event"]>;
 }) {
-  const copy = COPY.ru;
+  const copy = COPY[event.locale];
   const automatic = {
     ru: formatDefaultRsvpInvitationHeadline(localizeRsvpInvitationEvent(event, "ru")),
     he: formatDefaultRsvpInvitationHeadline(localizeRsvpInvitationEvent(event, "he")),
@@ -323,6 +339,7 @@ function InvitationHeadlineEditor({
             onChange={(input) => updateDraft("ru", input.target.value)}
             maxLength={140}
             lang="ru"
+              dir="ltr"
             className="rsvp-field h-13 w-full rounded-[1rem] px-4 text-base font-medium outline-none"
           />
         </label>
@@ -368,6 +385,7 @@ function InvitationHeadlineEditor({
 export function EventDashboardPage() {
   const [data, setData] = useState<ManagedRsvpEvent | null>(null);
   const tokenRef = useRef("");
+  const [linkLocale, setLinkLocale] = useState<RsvpLocale>("ru");
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -389,15 +407,20 @@ export function EventDashboardPage() {
   useEffect(() => {
     const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
     const manageToken = hash.get("token") || "";
+    const requestedLocale = hash.get("lang") === "he" ? "he" : "ru";
     tokenRef.current = manageToken;
     if (!manageToken) {
       const frame = window.requestAnimationFrame(() => {
+        setLinkLocale(requestedLocale);
         setUnavailable(true);
         setLoading(false);
       });
       return () => window.cancelAnimationFrame(frame);
     }
-    const frame = window.requestAnimationFrame(() => void load(manageToken, true));
+    const frame = window.requestAnimationFrame(() => {
+      setLinkLocale(requestedLocale);
+      void load(manageToken, true);
+    });
     const interval = window.setInterval(() => void load(manageToken, true), 10_000);
     return () => {
       window.cancelAnimationFrame(frame);
@@ -405,7 +428,7 @@ export function EventDashboardPage() {
     };
   }, [load]);
 
-  const locale: RsvpLocale = "ru";
+  const locale: RsvpLocale = data?.event.locale ?? linkLocale;
   const copy = COPY[locale];
   const summary = useMemo(() => {
     const responses = data?.responses || [];
@@ -422,14 +445,14 @@ export function EventDashboardPage() {
     };
   }, [data]);
 
-  if (loading) return <RsvpLoading />;
+  if (loading) return <RsvpLoading locale={locale} />;
   if (unavailable || !data) {
     return (
-      <RsvpShell locale="ru" compact>
+      <RsvpShell locale={locale} compact>
         <div className="rsvp-material rounded-[2rem] p-7 text-center sm:p-10">
           <ShieldAlert className="mx-auto h-12 w-12 text-amber-500" />
-          <h1 className="mt-5 text-3xl font-black">{COPY.ru.unavailableTitle}</h1>
-          <p className="mx-auto mt-3 max-w-lg leading-7 text-zinc-600">{COPY.ru.unavailableText}</p>
+          <h1 className="mt-5 text-3xl font-black">{copy.unavailableTitle}</h1>
+          <p className="mx-auto mt-3 max-w-lg leading-7 text-zinc-600">{copy.unavailableText}</p>
         </div>
       </RsvpShell>
     );
@@ -484,7 +507,7 @@ export function EventDashboardPage() {
         </div>
 
         <article className="rsvp-material-strong mt-5 overflow-hidden rounded-[1.75rem]">
-          <RsvpInvitationDetails event={russianEvent} headingLevel="h3" />
+          <RsvpInvitationDetails event={locale === "he" ? hebrewEvent : russianEvent} headingLevel="h3" />
         </article>
 
         <InvitationHeadlineEditor

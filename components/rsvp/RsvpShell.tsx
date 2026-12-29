@@ -1,6 +1,8 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import type { RsvpLocale } from "@/lib/rsvp";
 
 export function RsvpShell({
@@ -15,6 +17,34 @@ export function RsvpShell({
   compact?: boolean;
 }) {
   const isHebrew = locale === "he";
+  useEffect(() => {
+    if (!isHebrew) return;
+    const html = document.documentElement;
+    const skip = document.querySelector("a.skip-link");
+    const meta = document.querySelector('meta[name="description"]');
+    const previous = { lang: html.lang, dir: html.dir, title: document.title,
+      skip: skip?.textContent, description: meta?.getAttribute("content") };
+    html.lang = "he";
+    html.dir = "rtl";
+    // With static export Next can finish streaming the default metadata after hydration.
+    const localizedTitle = "הזמנה לחגיגה | מישניה בארץ הפלאות";
+    const updateTitle = () => {
+      if (document.title !== localizedTitle) document.title = localizedTitle;
+    };
+    updateTitle();
+    const lateTitle = new MutationObserver(updateTitle);
+    lateTitle.observe(document.head, { childList: true, characterData: true, subtree: true });
+    if (skip) skip.textContent = "דילוג לתוכן";
+    meta?.setAttribute("content", "יוצרים הזמנה לחגיגה ומרכזים את תשובות האורחים במקום אחד.");
+    return () => {
+      lateTitle.disconnect();
+      html.lang = previous.lang;
+      html.dir = previous.dir;
+      document.title = previous.title;
+      if (skip) skip.textContent = previous.skip ?? "";
+      if (previous.description != null) meta?.setAttribute("content", previous.description);
+    };
+  }, [isHebrew]);
   return (
     <main
       id="main"

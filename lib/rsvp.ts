@@ -118,27 +118,28 @@ function saveStore(store: LocalRsvpStore) {
 }
 
 function ensureLocalPreviewEvent(store: LocalRsvpStore, manageToken: string) {
-  if (manageToken !== LOCAL_PREVIEW_MANAGE_TOKEN) return;
+  const hebrew = manageToken === LOCAL_PREVIEW_MANAGE_TOKEN + "_he";
+  if (!hebrew && manageToken !== LOCAL_PREVIEW_MANAGE_TOKEN) return;
   if (store.events.some((event) => event.manageToken === manageToken)) return;
 
   const startsAt = new Date();
   startsAt.setDate(startsAt.getDate() + 30);
   startsAt.setHours(17, 0, 0, 0);
   store.events.push({
-    id: "local-preview-event",
-    slug: LOCAL_PREVIEW_SLUG,
+    id: hebrew ? "local-preview-event-he" : "local-preview-event",
+    slug: hebrew ? LOCAL_PREVIEW_SLUG + "he" : LOCAL_PREVIEW_SLUG,
     manageToken,
     createdAt: new Date().toISOString(),
     data: {
-      locale: "ru",
-      organizerName: "Анна",
+      locale: hebrew ? "he" : "ru",
+      organizerName: hebrew ? "אנה" : "Анна",
       organizerPhone: "+972541234567",
-      childName: "Роберт",
+      childName: hebrew ? "רוברט" : "Роберт",
       childAge: 4,
       startsAt: startsAt.toISOString(),
       city: "Petah Tikva",
       address: "Community Garden, Petah Tikva",
-      message: "Будем рады разделить этот день вместе!",
+      message: hebrew ? "נשמח לחגוג יחד!" : "Будем рады разделить этот день вместе!",
       contactEnabled: true,
     },
   });

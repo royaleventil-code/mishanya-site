@@ -39,6 +39,25 @@ function contact(overrides = {}) {
   };
 }
 
+test("chooses the actual communication list, never the language of the party", () => {
+  for (const [contactId, dealId, locale] of [
+    [undefined, undefined, "ru"], ["", "1452", "he"], [1448, "1452", "he"],
+    ["1446", 1450, "ru"], [false, 1450, "ru"], [0, "1452", "he"],
+  ]) {
+    const result = buildRsvpPayloadFromBitrix(
+      closedDeal({ UF_CRM_MSG_LANG: dealId, UF_CRM_1644931279488: "112" }),
+      contact({ UF_CRM_MSG_LANG: contactId }), NOW);
+    assert.equal(result.value.locale, locale);
+    assert.equal(/[א-ת]/u.test(result.value.message), locale === "he");
+  }
+  assert.equal(buildRsvpPayloadFromBitrix(closedDeal(), contact({ UF_CRM_MSG_LANG: "1444" }), NOW).error,
+    "invalid_communication_language");
+  for (const [dealId, contactId] of [[1452, 1446], [1450, 1448]]) {
+    assert.equal(buildRsvpPayloadFromBitrix(closedDeal({ UF_CRM_MSG_LANG: dealId }),
+      contact({ UF_CRM_MSG_LANG: contactId }), NOW).error, "invalid_communication_language");
+  }
+});
+
 test("parses the official ONCRMDEALUPDATE form payload", () => {
   const form = new URLSearchParams({
     event: "ONCRMDEALUPDATE",

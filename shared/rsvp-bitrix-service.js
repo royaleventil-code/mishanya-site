@@ -33,7 +33,7 @@ function dataSecret(env) {
   return String(env.RSVP_DATA_SECRET || env.GIFT_DATA_SECRET || "").trim();
 }
 
-async function bitrixCall(env, method, params) {
+export async function bitrixCall(env, method, params) {
   const configuredBase = String(env.BITRIX_WEBHOOK_URL || "").trim();
   if (!configuredBase) throw new Error("bitrix_not_configured");
   const base = `${configuredBase.replace(/\/+$/, "")}/`;
@@ -61,14 +61,16 @@ export async function readRsvpDealSnapshot(env, dealId) {
 async function readDealContext(env, dealId) {
   const deal = await bitrixCall(env, "crm.deal.get", { id: dealId });
   if (!deal) return { deal: null, contact: null };
-  let contactId = contactIdFromDeal(deal);
-  if (!contactId) {
-    const links = await bitrixCall(env, "crm.deal.contact.items.get", { id: dealId });
-    const first = Array.isArray(links) ? links.find((item) => Number(item?.CONTACT_ID) > 0) : null;
-    contactId = first?.CONTACT_ID ? String(first.CONTACT_ID) : null;
-  }
+  if (!isClosedBitrixDeal(deal) || isRecurringBitrixTemplate(deal)) return { deal, contact: null };
+  const links = await bitrixCall(env, "crm.deal.contact.items.get", { id: dealId });
+  if (!Array.isArray(links)) throw new Error("unverified_deal_contacts");
+  const ids = new Set([contactIdFromDeal(deal), ...links.map((item) => item?.CONTACT_ID)]
+    .filter((id) => Number(id) > 0).map(String));
+  if (ids.size > 1) throw new Error("ambiguous_deal_contacts");
+  const [contactId] = ids;
   if (!contactId) return { deal, contact: null };
   const contact = await bitrixCall(env, "crm.contact.get", { id: contactId });
+  if (contact && String(contact.ID) !== contactId) throw new Error("rsvp_contact_mismatch");
   return { deal, contact };
 }
 
@@ -257,7 +259,7 @@ async function saveSyncActivityId(db, dealId, activityId) {
 
 async function readClientMessageState(db, dealId) {
   return db.prepare(
-    `SELECT status, message_fingerprint, next_attempt_at, schedule_token, scheduled_for, claimed_at
+    `SELECT status, contact_id, message_fingerprint, next_attempt_at, schedule_token, scheduled_for, claimed_at
      FROM rsvp_client_messages
      WHERE deal_id = ? AND message_kind = ?
      LIMIT 1`,
@@ -299,13 +301,27 @@ function cleanMessageValue(value) {
   return String(value || "").trim().replace(/\s+/g, " ");
 }
 
-export function buildRsvpClientMessage(clientName, childName, manageUrl) {
+export function buildRsvpClientMessage(clientName, childName, manageUrl, locale = "ru") {
   const safeClientName = cleanMessageValue(clientName);
   const safeChildName = cleanMessageValue(childName);
   const safeManageUrl = String(manageUrl || "").trim();
   if (!safeClientName || !safeChildName || !/^https:\/\//i.test(safeManageUrl)) {
     throw new Error("invalid_client_message_data");
   }
+  if (locale === "he") {
+    const privateLink = new URL(safeManageUrl);
+    const fragment = new URLSearchParams(privateLink.hash.slice(1));
+    fragment.set("lang", "he");
+    privateLink.hash = fragment.toString();
+    return [
+      `${safeClientName}, הכנתי לכם גם הזמנה לחגיגה של ${safeChildName} 🎉`,
+      "התאריך, השעה והמיקום כבר מופיעים בהזמנה. בקישור האישי תוכלו לבדוק את הפרטים, לשלוח הזמנות לאורחים ולראות מי אישר הגעה.",
+      privateLink.toString(),
+      "אם תרצו גם הזמנה כתמונה, פשוט כתבו לי כאן ״נשמח להזמנה כתמונה״ ואכין לכם אחת.",
+      "אם אין לכם צורך בהזמנה, אפשר להתעלם מההודעה הזאת.",
+    ].join("\n\n");
+  }
+  if (locale !== "ru") throw new Error("invalid_communication_language");
   return [
     `${safeClientName}, я также для вашего удобства подготовил текстовое приглашение на праздник ${safeChildName} 🎉`,
     "",
@@ -521,9 +537,9 @@ function checkedOlchatUrl(env) {
 async function clientMessageDraft(env, deal, contact, payload, manageUrl) {
   const eligibility = evaluateRsvpClientMessageEligibility(env, deal, contact);
   const clientName = cleanMessageValue(contact?.NAME) || payload.organizerName;
-  const body = buildRsvpClientMessage(clientName, payload.childName, manageUrl);
-  const templateVersion = cleanMessageValue(env.RSVP_CLIENT_MESSAGE_TEMPLATE_VERSION)
-    || RSVP_CLIENT_MESSAGE_TEMPLATE_VERSION;
+  const body = buildRsvpClientMessage(clientName, payload.childName, manageUrl, payload.locale);
+  const templateVersion = payload.locale === "he" ? "rsvp-client-he-v1"
+    : cleanMessageValue(env.RSVP_CLIENT_MESSAGE_TEMPLATE_VERSION) || RSVP_CLIENT_MESSAGE_TEMPLATE_VERSION;
   const fingerprint = await sha256Hex([
     templateVersion,
     String(deal.ID),
@@ -879,7 +895,7 @@ export async function processRsvpClientMessageSend(env, job) {
   }
 
   const scheduledFor = Date.parse(String(
-    schedule?.message_scheduled_for || state.scheduled_for || job?.scheduledFor || "",
+    state.scheduled_for || schedule?.message_scheduled_for || job?.scheduledFor || "",
   ));
   const remainingSeconds = Math.ceil((scheduledFor - Date.now()) / 1000);
   if (!["accepted", "sent"].includes(state.status)
@@ -905,8 +921,13 @@ export async function processRsvpClientMessageSend(env, job) {
     await cancelScheduledClientMessage(env.GIFT_DB, dealId, "failed", scheduleToken, scheduleToken);
     return { status: "failed", error: "missing_contact" };
   }
+  if (state.contact_id && String(state.contact_id) !== String(contact.ID)) {
+    throw new Error("rsvp_recipient_changed");
+  }
 
   const checked = buildRsvpPayloadFromBitrix(deal, contact);
+  // A second edit may still be propagating. Keep the reservation retryable.
+  if (checked.error === "invalid_communication_language") throw new Error(checked.error);
   if (checked.error) {
     await cancelScheduledClientMessage(env.GIFT_DB, dealId, "failed", scheduleToken, scheduleToken);
     return { status: "failed", error: checked.error };
@@ -923,6 +944,13 @@ export async function processRsvpClientMessageSend(env, job) {
       }, state.status);
     }
     return { status: state.status };
+  }
+  // Reconcile a preference changed during the delay without changing the link,
+  // the queued send token, or either guest headline.
+  const previous = await decryptPayload(event.payload_ciphertext, secret);
+  if (previous.locale !== checked.value.locale) {
+    await updateExistingEvent(env.GIFT_DB, event, checked.value,
+      await createRsvpPayloadFingerprint(checked.value), secret);
   }
   const clientMessage = await sendRsvpClientMessage(
     env,
@@ -1025,6 +1053,7 @@ export async function processRsvpDealUpdate(env, job, attempts = 1) {
   }
 
   const checked = buildRsvpPayloadFromBitrix(deal, contact);
+  if (checked.error === "invalid_communication_language") throw new Error(checked.error);
   if (checked.error) {
     if (isLatestMessageGeneration) {
       await cancelScheduledClientMessage(
@@ -1044,6 +1073,21 @@ export async function processRsvpDealUpdate(env, job, attempts = 1) {
     return { status: "invalid", error: checked.error };
   }
 
+  let due = String(messageSchedule?.message_scheduled_for || job?.messageScheduledFor || "");
+  if (isLatestMessageGeneration) {
+    const pending = await readClientMessageState(env.GIFT_DB, dealId);
+    if (pending?.status === "scheduled" && pending.scheduled_for && String(pending.contact_id) === String(contact.ID)) {
+      const existing = await findSourceEvent(env.GIFT_DB, dealId);
+      if (existing) {
+        const old = await decryptPayload(existing.payload_ciphertext, secret);
+        const otherwiseSame = { ...checked.value, locale: old.locale, message: old.message };
+        if ((old.locale !== checked.value.locale || pending.schedule_token === messageGeneration)
+            && existing.source_payload_hash === await createRsvpPayloadFingerprint(otherwiseSame)) {
+          due = pending.scheduled_for;
+        }
+      }
+    }
+  }
   const event = await upsertSourceEvent(env.GIFT_DB, dealId, checked.value, secret);
   const writeback = await writeRsvpLinksToDeal(env, deal, contact, event, secret);
   const syncedAt = new Date().toISOString();
@@ -1064,7 +1108,7 @@ export async function processRsvpDealUpdate(env, job, attempts = 1) {
       checked.value,
       writeback.manageUrl,
       messageGeneration,
-      String(messageSchedule.message_scheduled_for || job?.messageScheduledFor || ""),
+      due,
     )
     : { status: "stale" };
   const activityMessageStatus = clientMessage.status === "stale"

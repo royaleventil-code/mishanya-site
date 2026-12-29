@@ -10,6 +10,24 @@ export const BITRIX_CLOSED_STAGES = new Map([
 export const RSVP_BITRIX_SOURCE_TYPE = "bitrix_deal";
 export const RSVP_DEFAULT_MESSAGE_RU = DEFAULT_RSVP_INVITATION_MESSAGES.ru;
 
+// Enum IDs are local to an entity. Do not guess while two explicit choices conflict.
+const messageLanguages = {
+  contact: new Map([["1446", "ru"], ["1448", "he"]]),
+  deal: new Map([["1450", "ru"], ["1452", "he"]]),
+};
+
+export function rsvpLanguage(deal, contact) {
+  let lang;
+  for (const [kind, card] of [["contact", contact], ["deal", deal]]) {
+    const value = card?.UF_CRM_MSG_LANG;
+    if (value == null || value === "" || value === false || value === 0 || value === "0") continue;
+    const choice = messageLanguages[kind].get(String(value));
+    if (!choice || (lang && lang !== choice)) return null;
+    lang = choice;
+  }
+  return lang || "ru";
+}
+
 function cleanText(value) {
   return String(value || "").trim().replace(/\s+/g, " ");
 }
@@ -148,8 +166,10 @@ export function buildRsvpPayloadFromBitrix(deal, contact, now = new Date()) {
   const startsAt = normalizeBitrixRsvpStartsAt(cleanText(deal[BITRIX_RSVP_TIME_FIELD]));
   if (startsAt.error) return { error: startsAt.error };
 
+  const locale = rsvpLanguage(deal, contact);
+  if (!locale) return { error: "invalid_communication_language" };
   const payload = {
-    locale: "ru",
+    locale,
     organizerName,
     organizerPhone: firstValidPhone(contact),
     childName,
@@ -157,7 +177,7 @@ export function buildRsvpPayloadFromBitrix(deal, contact, now = new Date()) {
     startsAt: startsAt.value,
     city: address,
     address,
-    message: RSVP_DEFAULT_MESSAGE_RU,
+    message: DEFAULT_RSVP_INVITATION_MESSAGES[locale],
     contactEnabled: true,
   };
   const checked = validateRsvpEventPayload(payload, now);

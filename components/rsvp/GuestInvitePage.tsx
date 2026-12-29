@@ -16,7 +16,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
-import { FormEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { RsvpInvitationDetails } from "@/components/rsvp/RsvpInvitationDetails";
 import { RsvpLoading, RsvpShell } from "@/components/rsvp/RsvpShell";
 import { RSVP_TURNSTILE_ENABLED, RsvpTurnstile } from "@/components/rsvp/RsvpTurnstile";
@@ -148,7 +148,11 @@ function StatusButton({
   );
 }
 
+const noLocationUpdates = () => () => {};
+
 export function GuestInvitePage() {
+  const hebrewLink = useSyncExternalStore(noLocationUpdates,
+    () => new URLSearchParams(window.location.search).get("lang") === "he", () => false);
   const [event, setEvent] = useState<PublicRsvpEvent | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -180,7 +184,8 @@ export function GuestInvitePage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const copy = COPY[event?.locale || "ru"];
+  const pageLocale = event?.locale || (hebrewLink ? "he" : "ru");
+  const copy = COPY[pageLocale];
 
   useLayoutEffect(() => {
     if (!saved) return;
@@ -220,14 +225,14 @@ export function GuestInvitePage() {
     }
   };
 
-  if (loading) return <RsvpLoading />;
+  if (loading) return <RsvpLoading locale={pageLocale} />;
   if (notFound || !event) {
     return (
-      <RsvpShell locale="ru" compact>
+      <RsvpShell locale={pageLocale} compact>
         <div className="rsvp-material rounded-[2rem] p-7 text-center sm:p-10">
           <XCircle className="mx-auto h-12 w-12 text-rose-500" />
-          <h1 className="mt-5 text-3xl font-black">{COPY.ru.notFoundTitle}</h1>
-          <p className="mx-auto mt-3 max-w-md leading-7 text-zinc-600">{COPY.ru.notFoundText}</p>
+          <h1 className="mt-5 text-3xl font-black">{copy.notFoundTitle}</h1>
+          <p className="mx-auto mt-3 max-w-md leading-7 text-zinc-600">{copy.notFoundText}</p>
         </div>
       </RsvpShell>
     );

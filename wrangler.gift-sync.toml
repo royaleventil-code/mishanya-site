@@ -4,6 +4,7 @@ account_id = "1171f931de9f44c2a0375a9684dd40c5"
 compatibility_date = "2026-05-21"
 
 [vars]
+CRM_LANGUAGE_SYNC = "on"
 BITRIX_QR_SOURCE_ID = "REPEAT_SALE"
 RSVP_PUBLIC_ORIGIN = "https://mishanya-show.com"
 

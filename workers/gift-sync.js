@@ -1,4 +1,5 @@
 import { decryptPayload, readClaimById, syncBitrix } from "../shared/gift-core.js";
+import { pollLanguages } from "../shared/communication-sync.js";
 import { deliverOrderNotices } from "../shared/ded-moroz-notices.js";
 import { repairRsvpEventTime } from "../shared/rsvp-time-repair.js";
 import {
@@ -157,6 +158,9 @@ export async function drainRsvpMessageOutbox(env) {
 
 const giftSyncWorker = {
   async scheduled(_controller, env, context) {
+    if (env.CRM_LANGUAGE_SYNC === "on") {
+      context.waitUntil(pollLanguages(env).catch(() => console.error("CRM language scan failed")));
+    }
     context.waitUntil(Promise.all([
       drainRsvpWebhookOutbox(env),
       drainRsvpMessageOutbox(env),

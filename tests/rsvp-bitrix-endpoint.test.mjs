@@ -73,8 +73,9 @@ function mockDb(options = {}) {
       const syncStatement = statements.find((statement) => (
         statement.sql.includes("INSERT INTO rsvp_bitrix_sync")
       ));
-      if (String(syncStatement?.args?.[1] || "") === String(options.delayEventTs || "")) {
-        await new Promise((resolve) => setTimeout(resolve, 15));
+      if (options.delayEventTs && String(syncStatement?.args?.[1]) === options.delayEventTs) {
+        options.arrived();
+        await options.resume;
       }
       return Promise.all(statements.map((statement) => statement.run()));
     },
@@ -150,17 +151,22 @@ test("rejects an invalid application token without queueing", async () => {
   assert.equal(sent.length, 0);
 });
 
-test("keeps the newest generation when webhook requests finish out of order", async () => {
-  const db = mockDb({ delayEventTs: "1784012400" });
+test("keeps the newest generation when webhook requests finish out of order", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-07-14T13:00:00Z") });
+  const delayed = Promise.withResolvers();
+  const later = Promise.withResolvers();
+  const db = mockDb({ delayEventTs: "1784012400", arrived: delayed.resolve, resume: later.promise });
   const sent = [];
   const older = context(db, sent);
   const newer = context(db, sent);
   newer.request = request(validBody({ ts: "1784012401" }));
 
   const olderPromise = onRequestPost(older);
-  await new Promise((resolve) => setTimeout(resolve, 1));
-  const newerPromise = onRequestPost(newer);
-  const [olderResponse, newerResponse] = await Promise.all([olderPromise, newerPromise]);
+  await delayed.promise;
+  t.mock.timers.tick(1000);
+  const newerResponse = await onRequestPost(newer);
+  later.resolve();
+  const olderResponse = await olderPromise;
 
   assert.equal(olderResponse.status, 202);
   assert.equal(newerResponse.status, 202);

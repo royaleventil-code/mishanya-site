@@ -282,7 +282,12 @@ test("upserts one RSVP event per Bitrix deal and preserves its links", async () 
   assert.deepEqual(updatedPayload.invitationHeadlines, { ru: "Маша зовёт вас на праздник!" });
 });
 
-test("processes a closed deal twice without creating a duplicate event", async (t) => {
+for (const [changeLanguage, reverse, label] of [
+  [false, false, "processes a closed deal twice without creating a duplicate event"],
+  [true, false, "reads Hebrew again at send time and switches back without resending"],
+  [false, true, "switches Hebrew to Russian without restarting the delivery delay"],
+]) {
+test(label, async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-07-14T13:00:00Z") });
   const db = sourceEventDb();
   const originalFetch = globalThis.fetch;
@@ -306,6 +311,8 @@ test("processes a closed deal twice without creating a duplicate event", async (
     PHONE: [{ VALUE: "+972548000000" }],
   };
   const activities = [];
+  if (reverse) contact.UF_CRM_MSG_LANG = "1448";
+  let extraContact = false;
   const olchatCalls = [];
   const queuedMessages = [];
   let olchatStatus = 429;
@@ -321,6 +328,9 @@ test("processes a closed deal twice without creating a duplicate event", async (
       });
     }
     const params = JSON.parse(String(init?.body || "{}"));
+    if (String(url).includes("crm.deal.contact.items.get.json")) return Response.json({
+      result: extraContact ? [{ CONTACT_ID: "4854" }, { CONTACT_ID: "4855" }] : [{ CONTACT_ID: "4854" }],
+    });
     if (String(url).includes("crm.deal.get.json")) return Response.json({ result: deal });
     if (String(url).includes("crm.contact.get.json")) return Response.json({ result: contact });
     if (String(url).includes("crm.activity.list.json")) {
@@ -342,7 +352,7 @@ test("processes a closed deal twice without creating a duplicate event", async (
     const firstGeneration = "a".repeat(64);
     const secondGeneration = "b".repeat(64);
     const firstScheduledFor = new Date(Date.now() + 600_000).toISOString();
-    const secondScheduledFor = new Date(Date.now() + 600_000).toISOString();
+    const secondScheduledFor = new Date(Date.now() + (reverse ? 720_000 : 600_000)).toISOString();
     db.sync.set("18123", {
       message_generation: firstGeneration,
       message_scheduled_for: firstScheduledFor,
@@ -369,6 +379,7 @@ test("processes a closed deal twice without creating a duplicate event", async (
       messageScheduledFor: firstScheduledFor,
     };
     const first = await processRsvpDealUpdate(env, firstJob, 1);
+    if (reverse) contact.UF_CRM_MSG_LANG = "1446";
     db.sync.set("18123", {
       ...db.sync.get("18123"),
       message_generation: secondGeneration,
@@ -381,6 +392,7 @@ test("processes a closed deal twice without creating a duplicate event", async (
       messageScheduledFor: secondScheduledFor,
     };
     const second = await processRsvpDealUpdate(env, secondJob, 2);
+    assert.equal(queuedMessages[1].body.scheduledFor, reverse ? firstScheduledFor : secondScheduledFor);
     assert.equal(first.status, "synced");
     assert.equal(second.status, "synced");
     assert.equal(first.clientMessageStatus, "scheduled");
@@ -436,6 +448,19 @@ test("processes a closed deal twice without creating a duplicate event", async (
     );
     assert.equal(olchatCalls.length, 0);
     db.messages.get("18123:rsvp_client_invitation").claimed_at = "2020-01-01T00:00:00.000Z";
+    if (changeLanguage) contact.UF_CRM_MSG_LANG = "1448";
+    extraContact = true;
+    await assert.rejects(processRsvpClientMessageSend(env, queuedMessages[1].body), /ambiguous_deal_contacts/);
+    assert.equal(olchatCalls.length, 0);
+    extraContact = false;
+    const originalLang = contact.UF_CRM_MSG_LANG;
+    contact.UF_CRM_MSG_LANG = "1448";
+    deal.UF_CRM_MSG_LANG = "1450";
+    await assert.rejects(processRsvpClientMessageSend(env, queuedMessages[1].body), /invalid_communication_language/);
+    assert.equal(olchatCalls.length, 0);
+    assert.equal(db.messages.get("18123:rsvp_client_invitation").status, "claimed");
+    contact.UF_CRM_MSG_LANG = originalLang;
+    delete deal.UF_CRM_MSG_LANG;
     await assert.rejects(
       processRsvpClientMessageSend(env, queuedMessages[1].body),
       (error) => error?.message === "olchat_rate_limited" && error.retryAfterSeconds === 60,
@@ -458,7 +483,7 @@ test("processes a closed deal twice without creating a duplicate event", async (
     const sent = await processRsvpClientMessageSend(env, queuedMessages[1].body);
     assert.equal(sent.status, "accepted");
     assert.equal(db.messages.get("18123:rsvp_client_invitation").status, "accepted");
-    assert.equal(db.messages.get("18123:rsvp_client_invitation").template_version, "rsvp-client-ru-v2");
+    assert.equal(db.messages.get("18123:rsvp_client_invitation").template_version, changeLanguage ? "rsvp-client-he-v1" : "rsvp-client-ru-v2");
     assert.equal(db.messages.get("18123:rsvp_client_invitation").attempts, 2);
     assert.equal(olchatCalls.length, 2);
     assert.equal(olchatCalls[0].method, "GET");
@@ -467,10 +492,19 @@ test("processes a closed deal twice without creating a duplicate event", async (
     const manageUrl = activities[0].DESCRIPTION.match(/Личный кабинет клиента: (https:\/\/\S+)/)?.[1];
     assert.equal(
       olchatCalls[0].params.get("body"),
-      buildRsvpClientMessage("Анна", "Маша", manageUrl),
+      buildRsvpClientMessage("Анна", "Маша", manageUrl, changeLanguage ? "he" : "ru"),
     );
+    const eventRecord = () => decryptPayload([...db.events.values()][0].payload_ciphertext, env.GIFT_DATA_SECRET);
+    if (changeLanguage) {
+      assert.match(olchatCalls[1].params.get("body"), /הזמנה לחגיגה/);
+      assert.ok(olchatCalls[1].params.get("body").includes(manageUrl + "&lang=he"));
+      assert.equal((await eventRecord()).locale, "he");
+      contact.UF_CRM_MSG_LANG = "1446";
+    }
 
     const afterAccepted = await processRsvpDealUpdate(env, secondJob, 5);
+    assert.equal((await eventRecord()).locale, "ru");
+    assert.equal(afterAccepted.publicSlug, first.publicSlug);
     assert.equal(afterAccepted.clientMessageStatus, "accepted");
     assert.equal(queuedMessages.length, 2);
     assert.equal(olchatCalls.length, 2);
@@ -478,6 +512,8 @@ test("processes a closed deal twice without creating a duplicate event", async (
     globalThis.fetch = originalFetch;
   }
 });
+
+}
 
 test("refreshes a winter RSVP from 18:30 to 17:30 without changing links or resending its accepted message", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-11-02T08:00:00Z") });
@@ -499,6 +535,7 @@ test("refreshes a winter RSVP from 18:30 to 17:30 without changing links or rese
   const calls = [];
   globalThis.fetch = async (url) => {
     calls.push(String(url));
+    if (String(url).includes("crm.deal.contact.items.get.json")) return Response.json({ result: [{ CONTACT_ID: "4854" }] });
     if (String(url).includes("crm.deal.get.json")) return Response.json({ result: deal });
     if (String(url).includes("crm.contact.get.json")) return Response.json({ result: {
       ID: "4854", NAME: "Анна", PHONE: [{ VALUE: "+972548000000" }],
