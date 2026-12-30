@@ -21,7 +21,7 @@ test("builds the approved client message exactly", () => {
       "",
       "https://mishanya-show.com/my-event#token=safe",
       "",
-      "Если вам нужно фото приглашения, пожалуйста, напишите: \"Мне нужно фото приглашения\", и я вам его сделаю.",
+      "Если вам нужно фото приглашения, пожалуйста, напишите (ПРИГЛАШЕНИЕ), и я вам его сделаю.",
       "",
       "Если приглашение вам неактуально, просто не обращайте внимания на это сообщение.",
     ].join("\n"),
@@ -483,7 +483,7 @@ test(label, async (t) => {
     const sent = await processRsvpClientMessageSend(env, queuedMessages[1].body);
     assert.equal(sent.status, "accepted");
     assert.equal(db.messages.get("18123:rsvp_client_invitation").status, "accepted");
-    assert.equal(db.messages.get("18123:rsvp_client_invitation").template_version, changeLanguage ? "rsvp-client-he-v1" : "rsvp-client-ru-v2");
+    assert.equal(db.messages.get("18123:rsvp_client_invitation").template_version, changeLanguage ? "rsvp-client-he-v1" : "rsvp-client-ru-v3");
     assert.equal(db.messages.get("18123:rsvp_client_invitation").attempts, 2);
     assert.equal(olchatCalls.length, 2);
     assert.equal(olchatCalls[0].method, "GET");
@@ -524,7 +524,7 @@ test("refreshes a winter RSVP from 18:30 to 17:30 without changing links or rese
   const token = created.manage_token_ciphertext;
   const generation = "e".repeat(64);
   db.sync.set("18123", { bitrix_activity_id: "9001", message_generation: generation });
-  db.messages.set("18123:rsvp_client_invitation", { status: "accepted" });
+  db.messages.set("18123:rsvp_client_invitation", { status: "accepted", template_version: "rsvp-client-ru-v2" });
   const deal = {
     ID: "18123", CATEGORY_ID: "0", STAGE_ID: "UC_HP4F3F", CONTACT_ID: "4854",
     UF_CRM_1645710600299: "Маша", UF_CRM_6314CD391B643: "Маша",
@@ -573,6 +573,7 @@ test("refreshes a winter RSVP from 18:30 to 17:30 without changing links or rese
     assert.equal(calls.some((url) => /server\.time|userfield/.test(url)), false);
     assert.equal(row.payload_ciphertext, unchangedPayload);
     assert.equal(db.messages.get("18123:rsvp_client_invitation").status, "accepted");
+    assert.equal(db.messages.get("18123:rsvp_client_invitation").template_version, "rsvp-client-ru-v2");
   } finally {
     globalThis.fetch = originalFetch;
   }
