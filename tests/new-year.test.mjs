@@ -89,3 +89,26 @@ test("circus preserves the from-price; night does not promise an unknown duratio
   assert.doesNotMatch(newYearMessage(night, night.options[0], "ru"), /минут/);
   assert.equal(newYearProgram("missing"), undefined);
 });
+
+test("2027 event photos are assigned to the matching program and have responsive assets", async () => {
+  for (const [id, field, name] of [
+    ["ded-moroz", "gallery", "ny2027-solo-santa"],
+    ["ded-moroz-snegurochka", "gallery", "ny2027-silver-team"],
+    ["grinch", "moments", "ny2027-grinch"],
+    ["grinch", "moments", "ny2027-grinch-snow-maiden"],
+  ]) {
+    const entries = NEW_YEAR_PROGRAMS.flatMap(p => [...(p.gallery ?? []), ...(p.moments ?? [])]);
+    assert.equal(entries.filter(item => item.photo === name).length, 1);
+    const item = newYearProgram(id)[field].find(item => item.photo === name);
+    assert.ok(item?.caption.ru && item?.caption.he);
+    const [fullWidth, fullHeight] = NEW_YEAR_PHOTO_SIZE[name];
+    for (const suffix of [400, 1000]) {
+      const file = new URL(`../public/new-year/${name}-${suffix}.webp`, import.meta.url);
+      const { format, width, height, exif } = await sharp(fileURLToPath(file)).metadata();
+      const expectedWidth = suffix === 400 ? 400 : fullWidth;
+      assert.equal(format, "webp");
+      assert.deepEqual([width, height], [expectedWidth, Math.round(expectedWidth * fullHeight / fullWidth)]);
+      assert.equal(exif, undefined);
+    }
+  }
+});

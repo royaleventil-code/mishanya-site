@@ -60,6 +60,7 @@ export const NEW_YEAR_PROGRAMS: NewYearProgram[] = [
     photo: "solo-red-winter-v1",
     video: "DaHgXCqYOjY",
     gallery: [
+      { photo: "ny2027-solo-santa", caption: copy("Дед Мороз на новогоднем празднике 2027", "דד מורוז בחגיגת השנה החדשה 2027"), wide: true },
       { photo: "solo-event-conversation", caption: copy("Личное общение с Дедом Морозом", "שיחה אישית עם דד מורוז") },
       { photo: "solo-event-gift", caption: copy("Долгожданный подарок от Деда Мороза", "המתנה שחיכינו לה מדד מורוז") },
       { photo: "solo-event-portrait", caption: copy("Тёплая встреча и фотография на память", "מפגש חם ותמונה למזכרת") },
@@ -85,6 +86,7 @@ export const NEW_YEAR_PROGRAMS: NewYearProgram[] = [
     description: copy("Любимые герои приходят в гости, чтобы вместе с детьми петь, играть и создавать новогодние воспоминания.", "הדמויות האהובות מגיעות לשיר ולשחק עם הילדים, וליצור זיכרונות חג משפחתיים."),
     photo: "ded-moroz-snegurochka",
     gallery: [
+      { photo: "ny2027-silver-team", caption: copy("Дед Мороз и Снегурочка на празднике 2027", "דד מורוז וסנגורוצ׳קה בחגיגה 2027") },
       { photo: "silver-games-3236", caption: copy("Новогодние игры с Дедом Морозом и Снегурочкой", "משחקי חג עם דד מורוז וסנגורוצ׳קה"), wide: true },
       { photo: "silver-conversation-0086", caption: copy("Общение с Дедом Морозом", "שיחה עם דד מורוז") },
       { photo: "silver-children-0015", caption: copy("Снегурочка и маленькие участники праздника", "סנגורוצ׳קה והמשתתפים הקטנים בחגיגה") },
@@ -141,6 +143,8 @@ export const NEW_YEAR_PROGRAMS: NewYearProgram[] = [
     description: copy("Авторское ведение Мишани: он лично проводит программу в образе Деда Мороза. Вместе со Снегурочкой и Гринчем вовлекает детей в игры, фокусы и новогоднее приключение.", "הנחיה בסגנון הייחודי של מישניה: הוא מנחה את התוכנית בעצמו, בדמותו של דד מורוז. יחד עם סנגורוצ׳קה והגרינץ׳ הוא מזמין את הילדים למשחקים, קסמים והרפתקה חגיגית."),
     photo: "grinch-trio",
     moments: [
+      { photo: "ny2027-grinch", caption: copy("Гринч на новогоднем празднике 2027", "הגרינץ׳ בחגיגת השנה החדשה 2027") },
+      { photo: "ny2027-grinch-snow-maiden", caption: copy("Снегурочка на новогоднем празднике 2027", "סנגורוצ׳קה בחגיגת השנה החדשה 2027") },
       { photo: "blue-home-gift-5519", caption: copy("Домашнее поздравление у новогодней ёлки", "ברכת החג בבית ליד עץ השנה החדשה"), wide: true },
       { photo: "blue-home-welcome-wa0003", caption: copy("Знакомимся и общаемся с детьми", "מכירים את הילדים ומשוחחים איתם"), wide: true },
       { photo: "blue-home-story-wa0027", caption: copy("Тёплая встреча со Снегурочкой", "מפגש חם עם סנגורוצ׳קה") },
@@ -235,6 +239,10 @@ export const greetingQuizPath = "/ded-moroz/order";
 export const NEW_YEAR_HERO_PHOTO = "ensemble-photo-collage-v2";
 
 export const NEW_YEAR_PHOTO_SIZE: Record<string, [number, number]> = {
+  "ny2027-grinch-snow-maiden": [1000, 1221],
+  "ny2027-solo-santa": [830, 624],
+  "ny2027-silver-team": [711, 864],
+  "ny2027-grinch": [1000, 1252],
   "new-year-night-family-circle": [600, 600],
   "video-greeting-seated": [1000, 667],
   "video-greeting-book": [1000, 563],
